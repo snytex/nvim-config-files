@@ -93,9 +93,37 @@ return {
 		-- LSP servers to install and configure
 		local servers = {
 			rust_analyzer = {
+				-- /usr/bin/cargo is Arch's rust package, which ships without the
+				-- std sources, so rust-analyzer logged "can't load standard library,
+				-- try installing rust-src" and completed nothing from std/core
+				-- (`vec.` only offered postfix snippets). The rustup nightly in
+				-- ~/.cargo/bin has rust-src (and clippy), so put it first on PATH.
+				-- The cmd is pinned to mason's binary because that PATH would
+				-- otherwise resolve `rust-analyzer` to the rustup proxy, which
+				-- errors out: the nightly toolchain has no rust-analyzer component.
+				cmd = { vim.fn.stdpath("data") .. "/mason/bin/rust-analyzer" },
+				cmd_env = vim.uv.fs_stat(vim.fn.expand("~/.cargo/bin/rustup"))
+						and { PATH = vim.fn.expand("~/.cargo/bin") .. ":" .. vim.env.PATH }
+					or nil,
 				settings = {
 					["rust-analyzer"] = {
-						cargo = { allFeatures = true },
+						cargo = {
+							allFeatures = true,
+							-- Build into target/rust-analyzer so its nightly checks don't
+							-- invalidate a terminal `cargo build` on the stable toolchain.
+							targetDir = true,
+						},
+						completion = {
+							-- Offer items from crates in Cargo.toml that aren't imported
+							-- yet; accepting one adds the `use` line.
+							autoimport = { enable = true },
+							fullFunctionSignatures = { enable = true },
+						},
+						imports = {
+							granularity = { group = "module" },
+							prefix = "self",
+						},
+						procMacro = { enable = true },
 						-- Old schema was `checkOnSave = { command = "clippy" }`, which
 						-- current rust-analyzer rejects: "/checkOnSave: invalid type:
 						-- map, expected a boolean". The command moved under `check`.
