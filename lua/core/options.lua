@@ -65,13 +65,20 @@ local indent_group = vim.api.nvim_create_augroup("force-two-space-indent", { cle
 -- These keep real tabs, just rendered two columns wide.
 local hard_tab_filetypes = { go = true, gomod = true, gowork = true, make = true }
 
+-- Filetypes whose official style guide fixes another width. Rust follows the
+-- Rust Style Guide, which requires 4 spaces (as does rustfmt.toml), and
+-- ~/.clang-format applies the same style to C/C++.
+local indent_widths = { rust = 4, c = 4, cpp = 4 }
+
 vim.api.nvim_create_autocmd("FileType", {
   group = indent_group,
   callback = function(ev)
     local bo = vim.bo[ev.buf]
-    bo.tabstop = 2
-    bo.shiftwidth = 2
-    bo.softtabstop = 2
+    local width = indent_widths[ev.match] or 2
+    bo.tabstop = width
+    bo.shiftwidth = width
+    bo.softtabstop = width
     bo.expandtab = not hard_tab_filetypes[ev.match]
   end,
 })
+vim.cmd("filetype plugin indent on")

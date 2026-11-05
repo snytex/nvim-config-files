@@ -4,6 +4,7 @@ vim.g.maplocalleader = ""
 require("core.options")
 require("core.keymaps")
 require("core.cpp_autosemicolon").setup()
+require("core.cursor_color").setup()
 
 -- Plugin Manager
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
@@ -50,7 +51,7 @@ require("lazy").setup({
 	require("plugins.supermaven"),
 	require("plugins.outline"),
 	require("plugins.dap"),
-	require("plugins.smearcursor"),
 	require("plugins.bufdelete"),
 	require("plugins.clangd-extensions"),
+	require("plugins.scopebar"),
 })

@@ -1,15 +1,69 @@
 BasedOnStyle: LLVM
 
-# Opening brace on its own line -- everywhere.
-# Functions, classes, structs, enums, unions, namespaces, extern blocks,
-# if/else, for, while, do, switch, try/catch.
-BreakBeforeBraces: Allman
+# C/C++ counterpart of ~/.config/rustfmt/rustfmt.toml (the Rust Style Guide)
 
-# Short function bodies (one statement that fits) stay on one line;
-# anything longer gets the Allman layout above.
-AllowShortFunctionsOnASingleLine: All
+# 4-space block indent, 100-column lines
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+ContinuationIndentWidth: 4
+ConstructorInitializerIndentWidth: 4
+AccessModifierOffset: -4
+
+# Opening brace stays on the line that introduces the block
+BreakBeforeBraces: Attach
+
+# Block indent, never visual: a list that doesn't fit goes one item per line,
+# indented once, with the closing bracket back on its own line
+AlignAfterOpenBracket: false
+AlignOperands: DontAlign
+BreakAfterOpenBracketFunction: true
+BreakBeforeCloseBracketFunction: true
+BreakAfterOpenBracketBracedList: true
+BreakBeforeCloseBracketBracedList: true
+BinPackArguments: false
+BinPackParameters: OnePerLine
+BinPackLongBracedList: false
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
+PackConstructorInitializers: CurrentLine
+BreakConstructorInitializers: AfterColon
+BreakInheritanceList: AfterColon
+Cpp11BracedListStyle: FunctionCall
+
+# Wrap the parameters, not the return type: it stays with the signature
+PenaltyReturnTypeOnItsOwnLine: 1000
+
+# Wrapped expressions break before the operator
+BreakBeforeBinaryOperators: NonAssignment
+
+# Consecutive assignments line up on the `=`
+AlignConsecutiveAssignments: Consecutive
+
+# No column alignment of comments or escaped newlines
+AlignTrailingComments: false
+AlignEscapedNewlines: DontAlign
+
+# Bodies never share a line with their header, except empty ones like `fn f() {}`
+AllowShortFunctionsOnASingleLine: Empty
 AllowShortEnumsOnASingleLine: false
-AllowShortLambdasOnASingleLine: None
+
+# Bodies are indented wherever a block opens one
+NamespaceIndentation: All
+IndentCaseLabels: true
+IndentExternBlock: Indent
+
+# Long string literals are left alone, enums get a trailing comma
+BreakStringLiterals: false
+EnumTrailingComma: Insert
+
+# No blank lines at the start of a block or the ends of a file
+KeepEmptyLines:
+  AtEndOfFile: false
+  AtStartOfBlock: false
+  AtStartOfFile: false
+InsertNewlineAtEOF: true
 
 # void* p / AppConfig& c  -- bind to the type, not the name
 PointerAlignment: Left
@@ -18,6 +72,3 @@ ReferenceAlignment: Left
 # Hands off my includes: no sorting, no regrouping, no merging blocks
 SortIncludes: Never
 IncludeBlocks: Preserve
-
-# Indent bodies of namespaces (LLVM leaves them flush left)
-NamespaceIndentation: All

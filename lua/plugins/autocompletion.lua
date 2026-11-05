@@ -32,6 +32,8 @@ return { -- Autocompletion
 		-- symbols come back instead of the stale fuzzy list cmp was filtering.
 		-- Debounced: holding <BS> keeps resetting the timer, so we only refetch
 		-- once you pause (no per-keystroke lag), and only inside a word.
+		-- With no word left, drop the list instead: cmp ignores deletions, so a
+		-- word retyped at the same column would keep filtering the old results.
 		local uv = vim.uv or vim.loop
 		local retrigger_timer = nil
 		local function retrigger_after_delete()
@@ -57,6 +59,8 @@ return { -- Autocompletion
 					local before = vim.fn.getline("."):sub(1, col)
 					if before:match("[%w_]$") then
 						cmp.complete()
+					elseif not cmp.close() then
+						cmp.core:reset()
 					end
 				end)
 			)
@@ -97,6 +101,9 @@ return { -- Autocompletion
 				end,
 			},
 			completion = { completeopt = "menu,menuone,noinsert" },
+			-- Big projects (e.g. Unity IL2CPP interop with ~11k types in scope) make
+			-- OmniSharp take 0.6-2s per request; the 500ms default dropped LSP results.
+			performance = { fetching_timeout = 3000, max_view_entries = 200 },
 
 			-- ── Window styling ───────────────────────────────────────────
 			window = {
@@ -161,6 +168,10 @@ return { -- Autocompletion
 					retrigger_after_delete()
 				end, { "i" }),
 				["<C-w>"] = cmp.mapping(function(fallback)
+					fallback()
+					retrigger_after_delete()
+				end, { "i" }),
+				["<C-u>"] = cmp.mapping(function(fallback)
 					fallback()
 					retrigger_after_delete()
 				end, { "i" }),
