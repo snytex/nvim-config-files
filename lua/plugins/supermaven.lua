@@ -1,14 +1,15 @@
--- Supermaven was shut down for new users in November 2025 and its website, which
--- served the agent binary, is gone. An installed agent still gets completions,
--- but without one setup() fails with an error, so then it stays off.
-local data = vim.env.XDG_DATA_HOME and vim.env.XDG_DATA_HOME .. "/supermaven" or "~/.supermaven"
-local agent = vim.fn.glob(data .. "/binary/*/*/sm-agent")
-
+-- Supermaven stopped taking new users in November 2025, and the website that
+-- served its agent answers with an error. setup() would try to download a missing
+-- agent, wait for that and fail, so without an installed one it stays off.
 return {
   "supermaven-inc/supermaven-nvim",
-  cond = agent ~= "",
   event = "InsertEnter",
   config = function()
+    local agent = require("supermaven-nvim.binary.binary_fetcher"):local_binary_path()
+    if not vim.uv.fs_stat(agent) then
+      return
+    end
+
     -- Its own color option only takes effect on VimEnter, which is over by now
     vim.api.nvim_set_hl(0, "SupermavenSuggestion", { fg = "#6e6e6e", ctermfg = 244 })
     require("supermaven-nvim.completion_preview").suggestion_group = "SupermavenSuggestion"
