@@ -93,7 +93,7 @@ return {
         require("conform").format({ async = true }, hint(vim.api.nvim_get_current_buf()))
       end,
       mode = "",
-      desc = "[F]ormat buffer",
+      desc = "Format file or selection",
     },
     {
       "<leader>uf",
@@ -101,7 +101,7 @@ return {
         vim.g.disable_autoformat = not vim.g.disable_autoformat
         vim.notify("Format on save is " .. (vim.g.disable_autoformat and "off" or "on"))
       end,
-      desc = "Turn format on save on/off",
+      desc = "Format on save on / off",
     },
   },
   opts = {
@@ -142,14 +142,13 @@ return {
     },
     formatters = {
       ["clang-format"] = {
-        command = style.clang_format,
         prepend_args = function(_, ctx)
           return { "--style=" .. clang_format_style(ctx) }
         end,
       },
       ["clang-format-cs"] = {
         condition = function()
-          return vim.fn.executable(style.clang_format()) == 1
+          return vim.fn.executable("clang-format") == 1
         end,
         format = function(_, ctx, lines, callback)
           local raw = require("core.cs_raw_strings")
@@ -158,7 +157,7 @@ return {
             return callback('a """ string is not closed')
           end
           local cmd = {
-            style.clang_format(),
+            "clang-format",
             "--style=" .. clang_format_style(ctx),
             "--assume-filename=" .. ctx.filename,
           }

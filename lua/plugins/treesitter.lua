@@ -20,20 +20,14 @@ return { -- Highlight, edit, and navigate code
       "markdown", "markdown_inline",
     }
 
-    -- Treesitter indent fights Allman braces and namespace bodies; the
-    -- built-in cindent already matches the clang-format style for these.
-    -- For GLSL it doesn't even indent blocks, so shaders use cindent as well.
-    -- Rust's built-in indent (GetRustIndent) is cindent underneath, with
-    -- cinoptions that already give rustfmt's block indent.
-    local keep_builtin_indent = { c = true, cpp = true, glsl = true, cs = true, rust = true }
-
     local function attach(buf, lang)
       if not pcall(vim.treesitter.start, buf, lang) then
         return false
       end
-      -- core/block_indent.lua (C-like languages) knows better as well
-      local own = vim.bo[buf].indentexpr:find("core.block_indent", 1, true)
-      if not own and not keep_builtin_indent[vim.bo[buf].filetype] then
+      -- Only where there is no indent script (core/style.lua brings its own for
+      -- C and friends). Treesitter needs code that parses, and what you are
+      -- typing doesn't yet: `if x then<CR>` came out unindented.
+      if vim.bo[buf].indentexpr == "" then
         vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
       end
       return true

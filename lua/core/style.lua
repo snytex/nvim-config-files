@@ -66,13 +66,6 @@ local function read(path)
   return text
 end
 
---- System LLVM first, so clang-format and clangd are the same version.
----@return string
-function M.clang_format()
-  local system = "/usr/bin/clang-format"
-  return vim.uv.fs_stat(system) and system or "clang-format"
-end
-
 -- Each tool's own project file: its names, and how to get the indentation out.
 -- `has` rejects a shared file (pyproject.toml) that doesn't mention the tool.
 local TOOLS = {
@@ -80,7 +73,7 @@ local TOOLS = {
     names = { ".clang-format", "_clang-format" },
     -- BasedOnStyle and inheritance make the file itself unreadable, so ask.
     indent = function(_, name)
-      local cmd = { M.clang_format(), "--style=file", "--assume-filename=" .. name, "--dump-config" }
+      local cmd = { "clang-format", "--style=file", "--assume-filename=" .. name, "--dump-config" }
       local ok, job = pcall(vim.system, cmd, { text = true })
       local config = ok and "\n" .. (job:wait(2000).stdout or "") or ""
       local width = tonumber(config:match("\nIndentWidth:%s*(%d+)"))

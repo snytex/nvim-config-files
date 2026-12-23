@@ -36,6 +36,14 @@ vim.filetype.add({
     tesc = "glsl",
     tese = "glsl",
     comp = "glsl",
+    mesh = "glsl",
+    task = "glsl",
+    rgen = "glsl",
+    rint = "glsl",
+    rahit = "glsl",
+    rchit = "glsl",
+    rmiss = "glsl",
+    rcall = "glsl",
   },
 })
 

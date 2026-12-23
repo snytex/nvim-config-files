@@ -19,25 +19,23 @@ local LLDB_SETUP = {
     .. "return ('value ' if ok else 'error ') + (v.GetSummary() or v.GetValue() or '{...}')\"",
 }
 
---- Installs the debugger the first time it is needed
+--- core/tools.lua installs the debugger in the background after the first start.
+--- When F5 comes before it is done, wait for it.
 local function with_codelldb(fn)
   if vim.uv.fs_stat(CODELLDB) then
     return fn()
   end
-  vim.notify("Installing the debugger (codelldb), this happens only once…")
-  local registry = require("mason-registry")
-  registry.refresh(vim.schedule_wrap(function()
-    registry.get_package("codelldb"):install(
-      {},
-      vim.schedule_wrap(function(ok, err)
-        if ok then
-          fn()
-        else
-          vim.notify("Could not install codelldb: " .. tostring(err), vim.log.levels.ERROR)
-        end
-      end)
-    )
-  end))
+  vim.notify("Installing the debugger, this happens only once…")
+  vim.api.nvim_create_autocmd("User", {
+    pattern = "ToolInstalled",
+    callback = function()
+      if vim.uv.fs_stat(CODELLDB) then
+        vim.schedule(fn)
+        return true
+      end
+    end,
+  })
+  require("core.tools").install({ "codelldb" })
 end
 
 local terminal -- buffer with the program's input and output
@@ -161,11 +159,7 @@ local function current_expression()
     vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
     return vim.trim(text)
   end
-  local iskeyword = vim.bo.iskeyword
-  vim.opt_local.iskeyword:remove("-") -- options.lua adds it, which would cut a->b apart
-  local text = vim.fn.expand("<cexpr>")
-  vim.bo.iskeyword = iskeyword
-  return text
+  return vim.fn.expand("<cexpr>")
 end
 
 local function ask(prompt, default, fn)

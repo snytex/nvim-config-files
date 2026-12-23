@@ -24,15 +24,16 @@ local tools = {
   ["stylua"] = "stylua",
   ["shfmt"] = "shfmt",
   ["ruff"] = "ruff",
-  ["prettierd"] = "prettierd",
-  ["google-java-format"] = "google-java-format",
+  ["prettier"] = "prettier",
 
   -- Debuggers (configured in plugins/dap.lua)
   ["codelldb"] = "codelldb",
   ["netcoredbg"] = "netcoredbg",
 }
 
-local function install(missing)
+--- Installs packages by their Mason name. "User ToolInstalled" fires after each.
+---@param missing string[]
+function M.install(missing)
   local registry = require("mason-registry")
   registry.refresh(vim.schedule_wrap(function()
     vim.notify("Installing " .. table.concat(missing, ", "))
@@ -69,7 +70,7 @@ function M.setup()
         end, vim.tbl_keys(tools))
         if #missing > 0 then
           table.sort(missing)
-          install(missing)
+          M.install(missing)
         end
       end, 2000)
     end,
