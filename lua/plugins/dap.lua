@@ -48,7 +48,7 @@ return {
     { "<F5>", debugger("start"), desc = "Debug: Build and start / Continue" },
     { "<S-F5>", debugger("stop"), mode = { "n", "t" }, desc = "Debug: Stop (also a build or a Ctrl-F5 program)" },
     { "<C-S-F5>", debugger("restart"), desc = "Debug: Rebuild and restart" },
-    { "<F6>", step("pause"), desc = "Debug: Pause the running program" },
+    { "<F6>", debugger("pause"), desc = "Debug: Pause the running program" },
     { "<F9>", debugger("toggle_breakpoint"), desc = "Debug: Toggle breakpoint" },
     { "<F10>", step("step_over"), desc = "Debug: Step Over" },
     { "<F11>", step("step_into"), desc = "Debug: Step Into" },

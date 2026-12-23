@@ -111,6 +111,15 @@ function M.stop()
   end
 end
 
+--- Without a thread nvim-dap asks which one, with an empty list: codelldb names none while
+--- the program runs. It pauses all of them, whatever number it gets.
+function M.pause()
+  local session = dap.session()
+  if session then
+    dap.pause(next(session.threads) or 0)
+  end
+end
+
 function M.restart()
   if dap.session() then
     dap.terminate({ on_done = vim.schedule_wrap(M.start) })
