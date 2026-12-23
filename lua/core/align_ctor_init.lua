@@ -14,9 +14,6 @@
 
 local M = {}
 
--- Same as ColumnLimit in ~/.clang-format.
-local COLUMN_LIMIT = 120
-
 local ARGUMENTS = { argument_list = true, initializer_list = true }
 
 -- Byte columns of one initializer: where it starts, where its name ends and
@@ -37,22 +34,22 @@ local function field_columns(field, lines)
   end
 end
 
-local function align_list(list, lines, out)
+local function align_list(list, lines, out, columns)
   local fields, width = {}, 0
   for field in list:iter_children() do
     if field:type() == "field_initializer" then
-      local columns = field_columns(field, lines)
-      if not columns then
+      local f = field_columns(field, lines)
+      if not f then
         return
       end
-      table.insert(fields, columns)
-      width = math.max(width, columns.name_end - columns.start_col)
+      table.insert(fields, f)
+      width = math.max(width, f.name_end - f.start_col)
     end
   end
 
   for _, f in ipairs(fields) do
     local padded = f.start_col + width + #lines[f.row + 1] - f.args_col
-    if padded > COLUMN_LIMIT then
+    if padded > columns then
       return
     end
   end
@@ -66,8 +63,9 @@ end
 
 --- Returns `lines` with every multi-line initializer list aligned.
 ---@param lines string[]
+---@param columns integer the column limit
 ---@return string[]
-function M.align(lines)
+function M.align(lines, columns)
   local text = table.concat(lines, "\n")
   local ok, parser = pcall(vim.treesitter.get_string_parser, text, "cpp")
   if not ok then
@@ -77,18 +75,9 @@ function M.align(lines)
   local out = vim.list_slice(lines)
   local query = vim.treesitter.query.parse("cpp", "(field_initializer_list) @list")
   for _, list in query:iter_captures(parser:parse()[1]:root(), text) do
-    align_list(list, lines, out)
+    align_list(list, lines, out, columns)
   end
   return out
-end
-
---- Whether clang-format resolves to the global style from `dirname`. Projects
---- with their own .clang-format keep their style, unaligned.
----@param dirname string
----@return boolean
-function M.uses_global_style(dirname)
-  local found = vim.fs.find({ ".clang-format", "_clang-format" }, { upward = true, path = dirname })[1]
-  return found == vim.fn.expand("~/.clang-format")
 end
 
 return M

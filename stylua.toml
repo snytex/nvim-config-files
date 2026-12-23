@@ -1,0 +1,3 @@
+# This config is written with 2 spaces; everything else stays stylua's default.
+indent_type = "Spaces"
+indent_width = 2

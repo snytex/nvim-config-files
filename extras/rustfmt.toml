@@ -1,0 +1,17 @@
+# Rust counterpart of ~/.clang-format: 4-space block indent, 120-column lines,
+# comments at 80. The rest is the official Rust Style Guide
+# (doc.rust-lang.org/style-guide), pinned to its newest edition.
+style_edition = "2024"
+max_width = 120
+
+# Break a call, chain, struct literal or if/else only when the line is full,
+# like clang-format does. By default rustfmt already splits them at a fraction
+# of max_width (a struct literal at 18% of it).
+use_small_heuristics = "Max"
+
+# Comment rules from the guide. These are nightly-only, which is why formatting
+# goes through the rustup nightly rustfmt in ~/.cargo/bin rather than
+# /usr/bin/rustfmt.
+wrap_comments = true            # Comment lines at most 80 columns (comment_width)
+normalize_comments = true       # Prefer `//` over `/* */`
+normalize_doc_attributes = true # Prefer `///` over `#[doc = "..."]`
