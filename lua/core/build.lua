@@ -11,24 +11,18 @@ local state -- project root -> { config, target, args, preset_dirs }
 local job -- the running build
 local run_win
 
-local function notify(msg, level)
-  vim.notify(msg, vim.log.levels[level or "INFO"], { title = "Build" })
-end
+local function notify(msg, level) vim.notify(msg, vim.log.levels[level or "INFO"], { title = "Build" }) end
 
 local function settings(root)
   if not state then
-    local ok, saved = pcall(function()
-      return vim.json.decode(vim.fn.readblob(STATE_FILE))
-    end)
+    local ok, saved = pcall(function() return vim.json.decode(vim.fn.readblob(STATE_FILE)) end)
     state = ok and saved or {}
   end
   state[root] = state[root] or {}
   return state[root]
 end
 
-local function save_settings()
-  vim.fn.writefile({ vim.json.encode(state) }, STATE_FILE)
-end
+local function save_settings() vim.fn.writefile({ vim.json.encode(state) }, STATE_FILE) end
 
 --- { kind, root, file, ft } of the current file, else of the working directory
 function M.project()
@@ -36,9 +30,7 @@ function M.project()
   return backends.detect(file, vim.bo.filetype) or backends.detect(vim.fn.getcwd() .. "/.", "")
 end
 
-function M.root()
-  return (M.project() or {}).root
-end
+function M.root() return (M.project() or {}).root end
 
 -- Builds are coroutines, so they read top to bottom without blocking nvim ------
 
@@ -79,9 +71,7 @@ local function sh(cmd, cwd)
       output[i] = output[i] .. (data or "")
       local message, percentage = backends.progress((data or ""):match("([^\n]+)\n?$") or "")
       if message then
-        vim.schedule(function()
-          this.progress:report({ message = message, percentage = percentage })
-        end)
+        vim.schedule(function() this.progress:report({ message = message, percentage = percentage }) end)
       end
     end
   end
@@ -118,15 +108,14 @@ local function show_errors(lines, dir)
     end
   end
   if not first then -- nothing recognisable: show everything
-    items = vim.tbl_map(function(line)
-      return { text = line }
-    end, lines)
+    items = vim.tbl_map(function(line) return { text = line } end, lines)
   end
   vim.fn.setqflist({}, " ", { title = LIST_TITLE, items = items })
 
   local win = vim.api.nvim_get_current_win()
   local can_jump = first and vim.api.nvim_get_mode().mode == "n" and vim.bo.buftype == ""
   vim.cmd("botright copen " .. math.min(#items + 1, 10))
+  vim.bo.buflisted = false -- or it shows up as a tab in the bufferline
   vim.api.nvim_set_current_win(win)
   if can_jump then
     vim.cmd("silent cc " .. first)
@@ -149,9 +138,7 @@ end
 local function save_files(root)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.bo[buf].modified and vim.bo[buf].buftype == "" and vim.fs.relpath(root, vim.api.nvim_buf_get_name(buf)) then
-      vim.api.nvim_buf_call(buf, function()
-        vim.cmd("silent update")
-      end)
+      vim.api.nvim_buf_call(buf, function() vim.cmd("silent update") end)
     end
   end
 end
@@ -186,11 +173,9 @@ function M.build(on_done, reconfigure)
   local config = backends.config(project, s)
   local started = vim.uv.hrtime()
   local this = { root = project.root, on_done = on_done }
-  this.progress = progress(("%s (%s)"):format(vim.fs.basename(project.root), config))
+  this.progress = progress(("%s (%s)"):format(vim.fs.basename(project.kind == "single" and project.file or project.root), config))
   this.autocmd = vim.api.nvim_create_autocmd("BufWritePost", {
-    callback = function(ev)
-      this.stale = this.stale or vim.fs.relpath(this.root, ev.match) ~= nil
-    end,
+    callback = function(ev) this.stale = this.stale or vim.fs.relpath(this.root, ev.match) ~= nil end,
   })
   this.co = coroutine.create(function()
     local ctx = { config = config, settings = s, reconfigure = reconfigure, need_program = on_done ~= nil }
@@ -214,6 +199,8 @@ function M.build(on_done, reconfigure)
   job = this
   resume(this.co)
 end
+
+function M.reconfigure() M.build(nil, true) end
 
 --- Build, then run in a terminal along the bottom
 function M.run()
@@ -267,25 +254,19 @@ end
 function M.set_args()
   change("args", function(_, s)
     local co = coroutine.running()
-    vim.ui.input({ prompt = "Program arguments: ", default = s.args }, function(args)
-      vim.schedule_wrap(resume)(co, args)
-    end)
+    vim.ui.input({ prompt = "Program arguments: ", default = s.args }, function(args) vim.schedule_wrap(resume)(co, args) end)
     return coroutine.yield()
   end)
 end
 
 function M.pick_config()
-  change("config", function(project, s)
-    return ask(backends.configs(project), "Build type (now " .. backends.config(project, s) .. ")")
-  end)
+  change("config", function(project, s) return ask(backends.configs(project), "Build type (now " .. backends.config(project, s) .. ")") end)
 end
 
 function M.pick_target()
   change("target", function(_, s)
     s.target = nil
-    M.build(function(program)
-      notify("F5 and Ctrl-F5 now start " .. program.name)
-    end)
+    M.build(function(program) notify("F5 and Ctrl-F5 now start " .. program.name) end)
   end)
 end
 

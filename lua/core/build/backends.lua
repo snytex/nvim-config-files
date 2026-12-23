@@ -36,9 +36,7 @@ function M.progress(line)
   return line:match("^%s*Compiling (%S+)") or line:match("^%-%- (.*)")
 end
 
-local function exists(...)
-  return vim.uv.fs_stat(vim.fs.joinpath(...)) ~= nil
-end
+local function exists(...) return vim.uv.fs_stat(vim.fs.joinpath(...)) ~= nil end
 
 function M.detect(file, ft)
   local found
@@ -46,9 +44,7 @@ function M.detect(file, ft)
     if dir == vim.env.HOME then
       break
     end
-    local kind = exists(dir, "CMakeLists.txt") and "cmake"
-      or exists(dir, "Cargo.toml") and "cargo"
-      or exists(dir, "Makefile") and "make"
+    local kind = exists(dir, "CMakeLists.txt") and "cmake" or exists(dir, "Cargo.toml") and "cargo" or exists(dir, "Makefile") and "make"
     -- A CMake subdirectory is built from the top of the project
     if kind and (not found or (kind == "cmake" and found.kind == "cmake")) then
       found = { kind = kind, root = dir, file = file, ft = ft }
@@ -76,9 +72,7 @@ function M.config(project, settings)
   if vim.list_contains(names, settings.config) then
     return settings.config
   end
-  return vim.iter(names):find(function(name)
-    return name:lower():find("debug")
-  end) or names[1]
+  return vim.iter(names):find(function(name) return name:lower():find("debug") end) or names[1]
 end
 
 --- Which program to start. Asks once when there are several, then remembers.
@@ -96,9 +90,7 @@ end
 
 -- CMake -----------------------------------------------------------------------
 
-local function read_json(path)
-  return vim.json.decode(vim.fn.readblob(path))
-end
+local function read_json(path) return vim.json.decode(vim.fn.readblob(path)) end
 
 --- Build type of an already configured directory
 local function configured_as(dir, root)
@@ -121,7 +113,12 @@ local function cmake_programs(dir, root)
   for _, ref in ipairs(read_json(api .. reply).configurations[1].targets) do
     local target = read_json(api .. ref.jsonFile)
     -- Sources of dependencies (_deps, system packages) are given as absolute paths
-    if target.type == "EXECUTABLE" and target.artifacts and not vim.startswith(target.paths.source, "/") and not target.paths.source:find("_deps/") then
+    if
+      target.type == "EXECUTABLE"
+      and target.artifacts
+      and not vim.startswith(target.paths.source, "/")
+      and not target.paths.source:find("_deps/")
+    then
       programs[target.name] = vim.fs.joinpath(dir, target.artifacts[1].path)
     end
   end

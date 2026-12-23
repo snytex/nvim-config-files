@@ -11,13 +11,9 @@ local LLDB_SETUP = {
     .. "return ('value ' if ok else 'error ') + (v.GetSummary() or v.GetValue() or '{...}')\"",
 }
 
-local function dap()
-  return require("dap")
-end
+local function dap() return require("dap") end
 
-local function build()
-  return require("core.build")
-end
+local function build() return require("core.build") end
 
 --- Installs the debugger the first time it is needed
 local function with_codelldb(fn)
@@ -27,14 +23,43 @@ local function with_codelldb(fn)
   vim.notify("Installing the debugger (codelldb), this happens only once…")
   local registry = require("mason-registry")
   registry.refresh(vim.schedule_wrap(function()
-    registry.get_package("codelldb"):install({}, vim.schedule_wrap(function(ok, err)
-      if ok then
-        fn()
-      else
-        vim.notify("Could not install codelldb: " .. tostring(err), vim.log.levels.ERROR)
-      end
-    end))
+    registry.get_package("codelldb"):install(
+      {},
+      vim.schedule_wrap(function(ok, err)
+        if ok then
+          fn()
+        else
+          vim.notify("Could not install codelldb: " .. tostring(err), vim.log.levels.ERROR)
+        end
+      end)
+    )
   end))
+end
+
+local terminal -- buffer with the program's input and output
+
+--- codelldb starts programs in the terminal through a helper that ends with an error
+--- message instead of the exit code. Hide that and keep the terminal for our own line.
+local function wrap_terminal(session)
+  local handlers = session.handlers.reverse_requests
+  local run_in_terminal = handlers.runInTerminal
+  handlers.runInTerminal = function(self, request)
+    if terminal and vim.api.nvim_buf_is_valid(terminal) then
+      vim.api.nvim_buf_delete(terminal, { force = true })
+    end
+    local wrapper = { "sh", "-c", [[trap '' INT; "$@" 2>/dev/null; exec sleep infinity]], "sh" }
+    request.arguments.args = vim.list_extend(wrapper, request.arguments.args)
+    run_in_terminal(self, request)
+    terminal = self.term_buf
+    vim.keymap.set("n", "q", "<cmd>close<CR>", { buffer = terminal, desc = "Close the program's output" })
+  end
+end
+
+local function show_exit_code(session, event)
+  if session.term_buf and session.config.type == "codelldb" then
+    local tty = vim.api.nvim_get_chan_info(vim.bo[session.term_buf].channel).pty
+    vim.fn.writefile({ "", ("[Program exited with code %d]"):format(event.exitCode) }, tty)
+  end
 end
 
 local function launch(program)
@@ -65,39 +90,51 @@ local function start_or_continue()
   end
 end
 
-local function stop()
-  if build().cancel() then
-    return vim.notify("Build cancelled")
-  end
-  dap().terminate({ on_done = function() require("dap-view").close(true) end })
+local function close_panel()
+  require("dap-view").close(true)
 end
 
-local function restart()
-  dap().terminate({ on_done = vim.schedule_wrap(start_or_continue) })
+local function stop()
+  if build().cancel() then
+    vim.notify("Build cancelled")
+  elseif dap().session() then
+    dap().terminate({ on_done = vim.schedule_wrap(close_panel) })
+  else
+    close_panel() -- what is left of the last session: the program's output
+  end
 end
+
+local function restart() if dap().session() then
+    dap().terminate({ on_done = vim.schedule_wrap(start_or_continue) })
+  else
+    start_or_continue()
+  end end
 
 local function attach()
   local ok, scope = pcall(vim.fn.readfile, "/proc/sys/kernel/yama/ptrace_scope")
   if ok and scope[1] ~= "0" then
-    return vim.notify("Linux only lets debuggers attach to programs they started. To allow it until the next reboot:\n"
-      .. "sudo sysctl kernel.yama.ptrace_scope=0", vim.log.levels.WARN)
+    return vim.notify(
+      "Linux only lets debuggers attach to programs they started. To allow it until the next reboot:\n"
+        .. "sudo sysctl kernel.yama.ptrace_scope=0",
+      vim.log.levels.WARN
+    )
   end
-  with_codelldb(function()
-    dap().run({
-      name = "Attach",
-      type = "codelldb",
-      request = "attach",
-      pid = require("dap.utils").pick_process,
-      sourceLanguages = { vim.bo.filetype == "rust" and "rust" or "cpp" },
-      initCommands = LLDB_SETUP,
-    })
-  end)
+  with_codelldb(
+    function()
+      dap().run({
+        name = "Attach",
+        type = "codelldb",
+        request = "attach",
+        pid = require("dap.utils").pick_process,
+        sourceLanguages = { vim.bo.filetype == "rust" and "rust" or "cpp" },
+        initCommands = LLDB_SETUP,
+      })
+    end
+  )
 end
 
 --- codelldb's default expressions can't call functions; "/nat" goes to the real C++ parser
-local function expression(text)
-  return vim.bo.filetype ~= "rust" and text:find("[%w_]%s*%(") and "/nat " .. text or text
-end
+local function expression(text) return vim.bo.filetype ~= "rust" and text:find("[%w_]%s*%(") and "/nat " .. text or text end
 
 --- The variable under the cursor with what it belongs to (mesh.vertices), or the selection
 local function current_expression()
@@ -121,13 +158,22 @@ local function ask(prompt, default, fn)
   end)
 end
 
+local function show_value(text, enter)
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "dap-view-hover" then
+      vim.api.nvim_win_close(win, true) -- it would just get the focus, still showing the old value
+    end
+  end
+  require("dap-view").hover(text, enter)
+end
+
 local function evaluate()
   local selected = vim.fn.mode() ~= "n"
   local text = current_expression()
   if selected then
-    return require("dap-view").hover(expression(text))
+    return show_value(expression(text), true)
   end
-  ask("Evaluate: ", text, function(input) require("dap-view").hover(expression(input)) end)
+  ask("Evaluate: ", text, function(input) show_value(expression(input), true) end)
 end
 
 --- K while debugging: the value under the cursor, or the documentation if it has none
@@ -224,11 +270,16 @@ local function config()
     },
   })
 
+  dap().listeners.before.event_exited.terminal = show_exit_code
+
   local group = vim.api.nvim_create_augroup("debugging", {})
   dap().listeners.on_session.keys = function(_, session)
     vim.api.nvim_clear_autocmds({ group = group })
     if not session then
       return return_k()
+    end
+    if session.config.type == "codelldb" then
+      wrap_terminal(session)
     end
     take_k(0)
     vim.api.nvim_create_autocmd({ "BufEnter", "LspAttach" }, {
@@ -243,7 +294,7 @@ local function config()
     vim.api.nvim_create_autocmd("WinEnter", {
       group = group,
       callback = vim.schedule_wrap(function()
-        if vim.b["dap-type"] and vim.bo.buftype == "terminal" then
+        if vim.api.nvim_get_current_buf() == terminal then
           vim.cmd.startinsert()
         end
       end),
@@ -258,80 +309,81 @@ local function config()
   vim.fn.sign_define("DapStopped", { text = "▶", texthl = "DiagnosticInfo", linehl = "DiffAdd", numhl = "" })
 end
 
+-- Building and running needs no plugin, so these don't load nvim-dap
+local BUILD_KEYS = {
+  { "<F7>", "build", "Build" },
+  { "<C-F5>", "run", "Run without debugging" },
+  { "<leader>mb", "build", "[M]ake: [B]uild (F7)" },
+  { "<leader>mr", "run", "[M]ake: build and [R]un (Ctrl-F5)" },
+  { "<leader>ma", "set_args", "[M]ake: program [A]rguments" },
+  { "<leader>mt", "pick_target", "[M]ake: choose which program [T]o start" },
+  { "<leader>mc", "pick_config", "[M]ake: [C]hoose Debug, Release or Sanitizers" },
+  { "<leader>mg", "reconfigure", "[M]ake: run CMake again (finds new files) and build" },
+  { "<leader>mx", "cancel", "[M]ake: cancel the build" },
+}
+
 local function toggle_breakpoint() dap().toggle_breakpoint() end
 local function step_over() dap().step_over() end
 local function step_into() dap().step_into() end
 local function step_out() dap().step_out() end
 
 return {
-  {
-    -- Not a plugin: only the keys of core/build.lua, loaded when first pressed
-    "core.build",
-    virtual = true,
-    keys = {
-      { "<F7>", function() build().build() end, desc = "Build" },
-      { "<C-F5>", function() build().run() end, desc = "Run without debugging" },
-      { "<leader>mb", function() build().build() end, desc = "[M]ake: [B]uild (F7)" },
-      { "<leader>mr", function() build().run() end, desc = "[M]ake: build and [R]un (Ctrl-F5)" },
-      { "<leader>ma", function() build().set_args() end, desc = "[M]ake: program [A]rguments" },
-      { "<leader>mt", function() build().pick_target() end, desc = "[M]ake: choose the program to s[T]art" },
-      { "<leader>mc", function() build().pick_config() end, desc = "[M]ake: [C]hoose Debug / Release / Sanitizers" },
-      { "<leader>mg", function() build().build(nil, true) end, desc = "[M]ake: re-run CMake and build (picks up new files)" },
-      { "<leader>mx", function() build().cancel() end, desc = "[M]ake: cancel the build" },
+  "mfussenegger/nvim-dap",
+  -- Pinned: later commits have a pkg.json that crashes lazy.nvim 11.17.5 at startup
+  dependencies = { { "igorlfs/nvim-dap-view", tag = "v1.4.0" } },
+  init = function()
+    require("core.build.breakpoints").setup()
+    for _, key in ipairs(BUILD_KEYS) do
+      vim.keymap.set("n", key[1], function() build()[key[2]]() end, { desc = key[3] })
+    end
+  end,
+  config = config,
+  -- <leader>do stays the diagnostics toggle (core/keymaps.lua), so step-out is <leader>dO
+  keys = {
+    { "<F5>", start_or_continue, desc = "Debug: Build and start / Continue" },
+    { "<S-F5>", stop, desc = "Debug: Stop (also a running build)" },
+    { "<C-S-F5>", restart, desc = "Debug: Rebuild and restart" },
+    { "<F6>", function() dap().pause() end, desc = "Debug: Pause the running program" },
+    { "<F9>", toggle_breakpoint, desc = "Debug: Toggle breakpoint" },
+    { "<F10>", step_over, desc = "Debug: Step Over" },
+    { "<F11>", step_into, desc = "Debug: Step Into" },
+    { "<F12>", step_out, desc = "Debug: Step Out" },
+    { "<S-F11>", step_out, desc = "Debug: Step Out" },
+    { "<leader>db", toggle_breakpoint, desc = "[D]ebug [B]reakpoint" },
+    {
+      "<leader>dB",
+      function()
+        ask("Stop only if (e.g. i == 5): ", nil, function(text) dap().set_breakpoint(expression(text)) end)
+      end,
+      desc = "[D]ebug conditional [B]reakpoint",
     },
-  },
-  {
-    "mfussenegger/nvim-dap",
-    dependencies = { "igorlfs/nvim-dap-view" },
-    init = function() require("core.build.breakpoints").setup() end,
-    config = config,
-    -- <leader>do stays the diagnostics toggle (core/keymaps.lua), so step-out is <leader>dO
-    keys = {
-      { "<F5>", start_or_continue, desc = "Debug: Build and start / Continue" },
-      { "<S-F5>", stop, desc = "Debug: Stop (also a running build)" },
-      { "<C-S-F5>", restart, desc = "Debug: Rebuild and restart" },
-      { "<F6>", function() dap().pause() end, desc = "Debug: Pause the running program" },
-      { "<F9>", toggle_breakpoint, desc = "Debug: Toggle breakpoint" },
-      { "<F10>", step_over, desc = "Debug: Step Over" },
-      { "<F11>", step_into, desc = "Debug: Step Into" },
-      { "<F12>", step_out, desc = "Debug: Step Out" },
-      { "<S-F11>", step_out, desc = "Debug: Step Out" },
-      { "<leader>db", toggle_breakpoint, desc = "[D]ebug [B]reakpoint" },
-      {
-        "<leader>dB",
-        function()
-          ask("Stop only if (e.g. i == 5): ", nil, function(text) dap().set_breakpoint(expression(text)) end)
-        end,
-        desc = "[D]ebug conditional [B]reakpoint",
-      },
-      {
-        "<leader>dp",
-        function()
-          ask("Print without stopping (e.g. i is {i}): ", nil, function(text) dap().set_breakpoint(nil, nil, text) end)
-        end,
-        desc = "[D]ebug [P]rint: log a message here without stopping",
-      },
-      { "<leader>dx", function() dap().clear_breakpoints() end, desc = "[D]ebug: remove all breakpoints" },
-      { "<leader>dc", start_or_continue, desc = "[D]ebug [C]ontinue" },
-      { "<leader>dC", function() dap().run_to_cursor() end, desc = "[D]ebug: run to [C]ursor" },
-      { "<leader>dl", function() dap().run_last() end, desc = "[D]ebug run [L]ast" },
-      { "<leader>dn", step_over, desc = "[D]ebug [N]ext (step over)" },
-      { "<leader>di", step_into, desc = "[D]ebug Step [I]nto" },
-      { "<leader>dO", step_out, desc = "[D]ebug Step [O]ut" },
-      { "<leader>dk", function() dap().up() end, desc = "[D]ebug: go to the caller (up the stack)" },
-      { "<leader>dj", function() dap().down() end, desc = "[D]ebug: go back down the stack" },
-      { "<leader>de", evaluate, mode = { "n", "x" }, desc = "[D]ebug [E]valuate an expression" },
-      {
-        "<leader>dw",
-        function() require("dap-view").add_expr(expression(current_expression())) end,
-        mode = { "n", "x" },
-        desc = "[D]ebug [W]atch the variable under the cursor",
-      },
-      { "<leader>dr", function() dap().repl.open() end, desc = "[D]ebug [R]EPL" },
-      { "<leader>du", function() require("dap-view").toggle(true) end, desc = "[D]ebug [U]I" },
-      { "<leader>da", attach, desc = "[D]ebug: [A]ttach to a running program" },
-      { "<leader>dR", restart, desc = "[D]ebug: rebuild and [R]estart" },
-      { "<leader>dq", stop, desc = "[D]ebug [Q]uit" },
+    {
+      "<leader>dp",
+      function()
+        ask("Print without stopping (e.g. i is {i}): ", nil, function(text) dap().set_breakpoint(nil, nil, text) end)
+      end,
+      desc = "[D]ebug [P]rint: log a message here without stopping",
     },
+    { "<leader>dx", function() dap().clear_breakpoints() end, desc = "[D]ebug: remove all breakpoints" },
+    { "<leader>dc", start_or_continue, desc = "[D]ebug [C]ontinue" },
+    { "<leader>dC", function() dap().run_to_cursor() end, desc = "[D]ebug: run to [C]ursor" },
+    { "<leader>dl", function() dap().run_last() end, desc = "[D]ebug run [L]ast" },
+    { "<leader>dn", step_over, desc = "[D]ebug [N]ext (step over)" },
+    { "<leader>di", step_into, desc = "[D]ebug Step [I]nto" },
+    { "<leader>dO", step_out, desc = "[D]ebug Step [O]ut" },
+    { "<leader>dk", function() dap().up() end, desc = "[D]ebug: go to the caller (up the stack)" },
+    { "<leader>dj", function() dap().down() end, desc = "[D]ebug: go back down the stack" },
+    { "<leader>de", evaluate, mode = { "n", "x" }, desc = "[D]ebug [E]valuate an expression" },
+    {
+      "<leader>dw",
+      function() require("dap-view").add_expr(expression(current_expression())) end,
+      mode = { "n", "x" },
+      desc = "[D]ebug [W]atch the variable under the cursor",
+    },
+    { "<leader>dr", function() dap().repl.open() end, desc = "[D]ebug [R]EPL" },
+    { "<leader>du", function() require("dap-view").toggle(true) end, desc = "[D]ebug [U]I" },
+    { "<leader>da", attach, desc = "[D]ebug: [A]ttach to a running program" },
+    { "<leader>dR", restart, desc = "[D]ebug: rebuild and [R]estart" },
+    { "<leader>dq", stop, desc = "[D]ebug [Q]uit" },
   },
 }
