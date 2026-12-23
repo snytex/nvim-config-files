@@ -18,6 +18,10 @@ local function format(level, ...)
     if type(arg) == "table" and arg.code == vim.lsp.protocol.ErrorCodes.ContentModified then
       return nil
     end
+    -- glsl_analyzer prints a debug line for every message it receives
+    if type(arg) == "string" and vim.startswith(arg, "debug: ") and not arg:find("\n[^d\n]") then
+      return nil
+    end
     parts[i] = arg == nil and "nil" or vim.inspect(arg, { newline = " ", indent = "" })
   end
   local message = table.concat(parts, "\t")

@@ -31,7 +31,9 @@ return { -- Highlight, edit, and navigate code
       if not pcall(vim.treesitter.start, buf, lang) then
         return false
       end
-      if not keep_builtin_indent[vim.bo[buf].filetype] then
+      -- core/block_indent.lua (C-like languages) knows better as well
+      local own = vim.bo[buf].indentexpr:find("core.block_indent", 1, true)
+      if not own and not keep_builtin_indent[vim.bo[buf].filetype] then
         vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
       end
       return true
@@ -71,6 +73,16 @@ return { -- Highlight, edit, and navigate code
       end,
     })
     attach_all()
+
+    -- Compiling the C++ highlight queries takes over 0.1 s. When Neovim starts
+    -- without a file, get that done before the first one opens. The upvalue
+    -- keeps Neovim from throwing them away again.
+    local warm
+    if vim.fn.argc() == 0 then
+      vim.defer_fn(function()
+        warm = warm or { vim.treesitter.query.get("cpp", "highlights"), vim.treesitter.query.get("cpp", "injections") }
+      end, 200)
+    end
 
     vim.schedule(function()
       local installed = ts.get_installed("parsers")

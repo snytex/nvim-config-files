@@ -39,14 +39,17 @@ local function install(missing)
     for _, name in ipairs(missing) do
       local ok, pkg = pcall(registry.get_package, name)
       if ok and not pkg:is_installing() then
-        pkg:install({}, vim.schedule_wrap(function(success)
-          vim.notify(
-            name .. (success and " is installed" or " could not be installed, see <leader>cm"),
-            success and vim.log.levels.INFO or vim.log.levels.WARN
-          )
-          -- plugins/lsp.lua starts new servers in files that are already open
-          vim.api.nvim_exec_autocmds("User", { pattern = "ToolInstalled" })
-        end))
+        pkg:install(
+          {},
+          vim.schedule_wrap(function(success)
+            vim.notify(
+              name .. (success and " is installed" or " could not be installed, see <leader>cm"),
+              success and vim.log.levels.INFO or vim.log.levels.WARN
+            )
+            -- plugins/lsp.lua starts new servers in files that are already open
+            vim.api.nvim_exec_autocmds("User", { pattern = "ToolInstalled" })
+          end)
+        )
       end
     end
   end))

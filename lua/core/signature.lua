@@ -46,11 +46,8 @@ local function render(bufnr)
   end
 
   local triggers = vim.tbl_get(client.server_capabilities, "signatureHelpProvider", "triggerCharacters")
-  local lines, hl = vim.lsp.util.convert_signature_help_to_markdown_lines(
-    { signatures = { sig } },
-    vim.bo[bufnr].filetype,
-    triggers
-  )
+  local lines, hl =
+    vim.lsp.util.convert_signature_help_to_markdown_lines({ signatures = { sig } }, vim.bo[bufnr].filetype, triggers)
   if not lines then
     return
   end

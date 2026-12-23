@@ -118,8 +118,10 @@ local servers = {
     -- Pin OmniSharp to the detected root (nearest .sln/.csproj). Without -s it
     -- scans nvim's cwd, which can walk into Wine prefixes (dosdevices/z: -> /)
     -- and kill the MSBuild project system, leaving no references loaded.
+    -- Loose files get their own folder for the same reason.
     cmd = function(dispatchers, config)
-      local root = config.root_dir or vim.fn.getcwd()
+      local file = vim.api.nvim_buf_get_name(0)
+      local root = config.root_dir or (file ~= "" and vim.fs.dirname(file)) or vim.fn.stdpath("run")
       return vim.lsp.rpc.start({
         vim.fn.executable("OmniSharp") == 1 and "OmniSharp" or "omnisharp",
         "-z",
@@ -150,6 +152,16 @@ local servers = {
 local function telescope(picker)
   return function()
     require("telescope.builtin")[picker]()
+  end
+end
+
+-- Shader servers can't list references, so search the project for the word
+local function references()
+  local builtin = require("telescope.builtin")
+  if #vim.lsp.get_clients({ bufnr = 0, method = "textDocument/references" }) > 0 then
+    builtin.lsp_references()
+  else
+    builtin.grep_string({ word_match = "-w" })
   end
 end
 
@@ -185,7 +197,7 @@ local function on_attach(event)
 
   map("gd", telescope("lsp_definitions"), "Go to definition")
   map("gD", vim.lsp.buf.declaration, "Go to declaration")
-  map("gr", telescope("lsp_references"), "Find all uses")
+  map("gr", references, "Find all uses")
   map("gI", telescope("lsp_implementations"), "Go to implementation")
   map("K", vim.lsp.buf.hover, "Show documentation")
   map("<leader>D", telescope("lsp_type_definitions"), "Go to the type's definition")
@@ -259,15 +271,6 @@ return {
         callback = on_attach,
       })
 
-      -- What nvim-cmp can do on top of Neovim's defaults. Asking cmp_nvim_lsp
-      -- for it would load all of nvim-cmp with the first file.
-      vim.lsp.config("*", {
-        capabilities = {
-          textDocument = {
-            completion = { completionItem = { preselectSupport = true, commitCharactersSupport = true } },
-          },
-        },
-      })
       for name, config in pairs(servers) do
         vim.lsp.config(name, config)
       end
