@@ -36,7 +36,8 @@ function M.root()
   if vim.bo.buftype ~= "" or file == "" or (cwd ~= vim.env.HOME and vim.fs.relpath(cwd, file)) then
     return cwd
   end
-  return vim.fs.root(0, { ".git", "CMakePresets.json", "CMakeLists.txt", "Cargo.toml", "Makefile" }) or vim.fs.dirname(file)
+  return vim.fs.root(0, { ".git", "CMakePresets.json", "CMakeLists.txt", "Cargo.toml", "Makefile" })
+    or vim.fs.dirname(file)
 end
 
 function M.pick()

@@ -36,8 +36,10 @@ return {
       dashboard.button("q", "\u{f011}  Quit", "<cmd>quitall<CR>"),
     }
 
-    dashboard.section.footer.val =
-      ("%s   %d plugins"):format(os.date("%d-%m-%Y   %H:%M"), require("lazy").stats().count)
+    dashboard.section.footer.val = ("%s   %d plugins"):format(
+      os.date("%d-%m-%Y   %H:%M"),
+      require("lazy").stats().count
+    )
 
     require("alpha").setup(dashboard.opts)
   end,

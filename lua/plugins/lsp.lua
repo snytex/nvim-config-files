@@ -18,6 +18,11 @@ local servers = {
     -- lspconfig also accepts .clang-format as a root, so ~/.clang-format made
     -- the home folder the root of every project.
     root_markers = { ".clangd", "compile_commands.json", "compile_flags.txt", "CMakeLists.txt", "Makefile", ".git" },
+    root_dir = function(bufnr, start)
+      if vim.api.nvim_buf_get_name(bufnr) ~= "" then -- it answers unnamed buffers with errors
+        start() -- goes by root_markers
+      end
+    end,
     -- One clangd for everything: it finds the compile flags per file by itself,
     -- and jumping into a library header would otherwise start a second one that
     -- has no idea which project included it.
