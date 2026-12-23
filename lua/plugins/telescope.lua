@@ -1,113 +1,95 @@
+-- Fuzzy finder for files, text, symbols and everything else
+local function builtin(name, opts)
+  return function()
+    require("telescope.builtin")[name](opts)
+  end
+end
+
+-- The same, but searching the current file's project
+local function in_project(name, opts)
+  return function()
+    local cwd = require("core.projects").root()
+    require("telescope.builtin")[name](vim.tbl_extend("force", { cwd = cwd }, opts or {}))
+  end
+end
+
 return {
-  'nvim-telescope/telescope.nvim',
-  event = 'VimEnter',
-  -- branch = '0.1.x',
-  branch = 'master',
+  "nvim-telescope/telescope.nvim",
+  branch = "master",
+  cmd = "Telescope",
   dependencies = {
-    'nvim-lua/plenary.nvim',
-    { -- If encountering errors, see telescope-fzf-native README for installation instructions
-      'nvim-telescope/telescope-fzf-native.nvim',
-
-      -- `build` is used to run some command when the plugin is installed/updated.
-      -- This is only run then, not every time Neovim starts up.
-      build = 'make',
-
-      -- `cond` is a condition used to determine whether this plugin should be
-      -- installed and loaded.
+    "nvim-lua/plenary.nvim",
+    {
+      "nvim-telescope/telescope-fzf-native.nvim",
+      build = "make",
       cond = function()
-        return vim.fn.executable 'make' == 1
+        return vim.fn.executable("make") == 1
       end,
     },
-    { 'nvim-telescope/telescope-ui-select.nvim' },
-
-    -- Useful for getting pretty icons, but requires a Nerd Font.
-    { 'nvim-tree/nvim-web-devicons', enabled = vim.g.have_nerd_font },
+    "nvim-telescope/telescope-ui-select.nvim",
+    "nvim-tree/nvim-web-devicons",
   },
+  keys = {
+    { "<F1>", builtin("keymaps"), desc = "Search all shortcuts" },
+    { "<leader>t", "<cmd>Telescope<CR>", desc = "All searches (Telescope)" },
+    { "<leader><leader>", builtin("buffers", { sort_mru = true, ignore_current_buffer = true }), desc = "Open files" },
+    { "<leader>/", builtin("current_buffer_fuzzy_find", { previewer = false }), desc = "Search in this file" },
+    { "<leader>sf", in_project("find_files"), desc = "Find file" },
+    { "<leader>sF", in_project("find_files", { find_command = { "rg", "--files", "--no-ignore", "--color", "never" } }), desc = "Find file (also ignored: build, libraries)" },
+    { "<leader>sg", in_project("live_grep"), desc = "Search text in project" },
+    { "<leader>sG", in_project("live_grep", { additional_args = { "--no-ignore" } }), desc = "Search text (also ignored: build, libraries)" },
+    { "<leader>sw", in_project("grep_string"), desc = "Search word under cursor" },
+    { "<leader>s/", builtin("live_grep", { grep_open_files = true, prompt_title = "Search in open files" }), desc = "Search text in open files" },
+    { "<leader>s.", builtin("oldfiles"), desc = "Recent files" },
+    { "<leader>sr", builtin("resume"), desc = "Repeat last search" },
+    { "<leader>sd", builtin("diagnostics"), desc = "Problems in project" },
+    { "<leader>sh", builtin("help_tags"), desc = "Neovim help" },
+    { "<leader>sk", builtin("keymaps"), desc = "Shortcuts" },
+    { "<leader>gc", builtin("git_commits"), desc = "Commits" },
+    { "<leader>gf", builtin("git_status"), desc = "Changed files" },
+    { "<leader>gh", builtin("git_bcommits"), desc = "History of this file" },
+  },
+  init = function()
+    -- Load Telescope for the first vim.ui.select(); its ui-select extension
+    -- then takes over.
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.ui.select = function(...)
+      require("lazy").load({ plugins = { "telescope.nvim" } })
+      return vim.ui.select(...)
+    end
+  end,
   config = function()
-    -- Telescope is a fuzzy finder that comes with a lot of different things that
-    -- it can fuzzy find! It's more than just a "file finder", it can search
-    -- many different aspects of Neovim, your workspace, LSP, and more!
-    --
-    -- The easiest way to use Telescope, is to start by doing something like:
-    --  :Telescope help_tags
-    --
-    -- After running this command, a window will open up and you're able to
-    -- type in the prompt window. You'll see a list of `help_tags` options and
-    -- a corresponding preview of the help.
-    --
-    -- Two important keymaps to use while in Telescope are:
-    --  - Insert mode: <c-/>
-    --  - Normal mode: ?
-    --
-    -- This opens a window that shows you all of the keymaps for the current
-    -- Telescope picker. This is really useful to discover what Telescope can
-    -- do as well as how to actually do it!
+    local telescope = require("telescope")
+    local actions = require("telescope.actions")
+    -- rg already skips what .gitignore lists, so build/ stays out of the results.
+    -- These are for folders without one. ("!**/.git/*" keeps .github visible.)
+    local rg_args = { "--hidden", "--no-require-git" }
+    for _, dir in ipairs({ ".git", ".cache", "node_modules", ".venv", "CMakeFiles" }) do
+      vim.list_extend(rg_args, { "--glob", "!**/" .. dir .. "/*" })
+    end
 
-    -- [[ Configure Telescope ]]
-    -- See `:help telescope` and `:help telescope.setup()`
-    require('telescope').setup {
-      -- You can put your default mappings / updates / etc. in here
-      --  All the info you're looking for is in `:help telescope.setup()`
+    telescope.setup({
       defaults = {
+        path_display = { "filename_first" },
         mappings = {
           i = {
-            ['<C-k>'] = require('telescope.actions').move_selection_previous, -- move to prev result
-            ['<C-j>'] = require('telescope.actions').move_selection_next, -- move to next result
-            ['<C-l>'] = require('telescope.actions').select_default, -- open file
+            ["<C-k>"] = actions.move_selection_previous,
+            ["<C-j>"] = actions.move_selection_next,
+            ["<C-l>"] = actions.select_default,
           },
         },
       },
       pickers = {
-        find_files = {
-          file_ignore_patterns = { 'node_modules', '%.git', '%.venv' },
-          hidden = true,
-        },
-        live_grep = {
-          file_ignore_patterns = { 'node_modules', '%.git', '%.venv' },
-          additional_args = function(_)
-            return { '--hidden' }
-          end,
-        },
+        find_files = { find_command = vim.list_extend({ "rg", "--files", "--color", "never" }, rg_args) },
+        live_grep = { additional_args = rg_args },
+        grep_string = { additional_args = rg_args },
       },
       extensions = {
-        ['ui-select'] = {
-          require('telescope.themes').get_dropdown(),
-        },
+        ["ui-select"] = { require("telescope.themes").get_dropdown() },
       },
-    }
+    })
 
-    -- Enable Telescope extensions if they are installed
-    pcall(require('telescope').load_extension, 'fzf')
-    pcall(require('telescope').load_extension, 'ui-select')
-
-    -- See `:help telescope.builtin`
-    local builtin = require 'telescope.builtin'
-    vim.keymap.set('n', '<leader>sh', builtin.help_tags, { desc = '[S]earch [H]elp' })
-    vim.keymap.set('n', '<leader>sk', builtin.keymaps, { desc = '[S]earch [K]eymaps' })
-    vim.keymap.set('n', '<leader>sf', builtin.find_files, { desc = '[S]earch [F]iles' })
-    vim.keymap.set('n', '<leader>sw', builtin.grep_string, { desc = '[S]earch current [W]ord' })
-    vim.keymap.set('n', '<leader>sg', builtin.live_grep, { desc = '[S]earch by [G]rep' })
-    vim.keymap.set('n', '<leader>sd', builtin.diagnostics, { desc = '[S]earch [D]iagnostics' })
-    vim.keymap.set('n', '<leader>sr', builtin.resume, { desc = '[S]earch [R]esume' })
-    vim.keymap.set('n', '<leader>s.', builtin.oldfiles, { desc = '[S]earch Recent Files ("." for repeat)' })
-    vim.keymap.set('n', '<leader><leader>', builtin.buffers, { desc = '[ ] Find existing buffers' })
-
-    -- Slightly advanced example of overriding default behavior and theme
-    vim.keymap.set('n', '<leader>/', function()
-      -- You can pass additional configuration to Telescope to change the theme, layout, etc.
-      builtin.current_buffer_fuzzy_find(require('telescope.themes').get_dropdown {
-        winblend = 10,
-        previewer = false,
-      })
-    end, { desc = '[/] Fuzzily search in current buffer' })
-
-    -- It's also possible to pass additional configuration options.
-    --  See `:help telescope.builtin.live_grep()` for information about particular keys
-    vim.keymap.set('n', '<leader>s/', function()
-      builtin.live_grep {
-        grep_open_files = true,
-        prompt_title = 'Live Grep in Open Files',
-      }
-    end, { desc = '[S]earch [/] in Open Files' })
+    pcall(telescope.load_extension, "fzf")
+    telescope.load_extension("ui-select")
   end,
 }

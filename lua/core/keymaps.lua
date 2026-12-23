@@ -1,163 +1,140 @@
--- Keymaps for better default experience
+-- General keymaps. Keys that belong to a plugin live in that plugin's spec, so
+-- the plugin only loads when one of them is pressed.
+--
+-- Press Space and wait to see every shortcut; <F1> searches them all.
 
--- Set leader key
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
--- For conciseness
-local opts = { noremap = true, silent = true }
+local function map(mode, lhs, rhs, desc, opts)
+  vim.keymap.set(mode, lhs, rhs, vim.tbl_extend("force", { silent = true, desc = desc }, opts or {}))
+end
 
--- Disable the spacebar key's default behavior in Normal and Visual modes
-vim.keymap.set({ "n", "v" }, "<Space>", "<Nop>", { silent = true })
+-- Space is the leader key, so it must not also move the cursor
+map({ "n", "x" }, "<Space>", "<Nop>")
 
--- Allow moving the cursor through wrapped lines with j, k
-vim.keymap.set("n", "k", "v:count == 0 ? 'gk' : 'k'", { expr = true, silent = true })
-vim.keymap.set("n", "j", "v:count == 0 ? 'gj' : 'j'", { expr = true, silent = true })
+-- ── Moving around ────────────────────────────────────────────────────────────
 
--- clear highlights
-vim.keymap.set("n", "<Esc>", ":noh<CR>", opts)
+-- j/k move by screen line on wrapped lines, but by real line with a count
+map("n", "k", "v:count == 0 ? 'gk' : 'k'", "Up", { expr = true })
+map("n", "j", "v:count == 0 ? 'gj' : 'j'", "Down", { expr = true })
 
--- save file
-vim.keymap.set("n", "<C-s>", "<cmd> w <CR>", opts)
+-- Keep the cursor in the middle of the screen when jumping
+map("n", "<C-d>", "<C-d>zz", "Half page down")
+map("n", "<C-u>", "<C-u>zz", "Half page up")
+map("n", "n", "nzzzv", "Next match")
+map("n", "N", "Nzzzv", "Previous match")
+map("n", "<Esc>", "<cmd>nohlsearch<CR>", "Clear search highlight")
 
--- save file without auto-formatting
-vim.keymap.set("n", "<leader>sn", "<cmd>noautocmd w <CR>", opts)
+-- ── Files and buffers ────────────────────────────────────────────────────────
 
--- quit file
-vim.keymap.set("n", "<C-q>", "<cmd> q <CR>", opts)
+map("n", "<C-s>", "<cmd>write<CR>", "Save")
+map("n", "<leader>sn", "<cmd>noautocmd write<CR>", "Save without formatting")
+map("n", "<C-q>", "<cmd>quit<CR>", "Close window / quit")
 
--- delete single character without copying into register
-vim.keymap.set("n", "x", '"_x', opts)
+map("n", "<Tab>", "<cmd>bnext<CR>", "Next file tab")
+map("n", "<S-Tab>", "<cmd>bprevious<CR>", "Previous file tab")
+map("n", "<C-i>", "<C-i>", "Jump forward") -- the terminal sends it apart from <Tab>
+map("n", "<leader>x", "<cmd>Bdelete!<CR>", "Close file")
+map("n", "<leader>b", "<cmd>enew<CR>", "New file")
 
--- Vertical scroll and center
-vim.keymap.set("n", "<C-d>", "<C-d>zz", opts)
-vim.keymap.set("n", "<C-u>", "<C-u>zz", opts)
+-- ── Windows and tabs ─────────────────────────────────────────────────────────
 
--- Find and center
-vim.keymap.set("n", "n", "nzzzv")
-vim.keymap.set("n", "N", "Nzzzv")
+map("n", "<leader>v", "<C-w>v", "Split right")
+map("n", "<leader>h", "<C-w>s", "Split below")
+map("n", "<leader>se", "<C-w>=", "Make splits equal")
+map("n", "<leader>X", "<cmd>close<CR>", "Close split") -- not <leader>xs: that made <leader>x wait
 
--- Resize with arrows
-vim.keymap.set("n", "<Up>", ":resize -2<CR>", opts)
-vim.keymap.set("n", "<Down>", ":resize +2<CR>", opts)
-vim.keymap.set("n", "<Left>", ":vertical resize -2<CR>", opts)
-vim.keymap.set("n", "<Right>", ":vertical resize +2<CR>", opts)
+map("n", "<C-h>", "<C-w>h", "Go to left window")
+map("n", "<C-j>", "<C-w>j", "Go to lower window")
+map("n", "<C-k>", "<C-w>k", "Go to upper window")
+map("n", "<C-l>", "<C-w>l", "Go to right window")
 
--- Buffers
-vim.keymap.set("n", "<Tab>", ":bnext<CR>", opts)
-vim.keymap.set("n", "<S-Tab>", ":bprevious<CR>", opts)
-vim.keymap.set("n", "<C-i>", "<C-i>", opts) -- to restore jump forward
-vim.keymap.set("n", "<leader>x", ":Bdelete!<CR>", opts) -- close buffer
-vim.keymap.set("n", "<leader>b", "<cmd> enew <CR>", opts) -- new buffer
+map("n", "<Up>", "<cmd>resize -2<CR>", "Shrink height")
+map("n", "<Down>", "<cmd>resize +2<CR>", "Grow height")
+map("n", "<Left>", "<cmd>vertical resize -2<CR>", "Shrink width")
+map("n", "<Right>", "<cmd>vertical resize +2<CR>", "Grow width")
 
--- Increment/decrement numbers
-vim.keymap.set("n", "<leader>+", "<C-a>", opts) -- increment
-vim.keymap.set("n", "<leader>-", "<C-x>", opts) -- decrement
+-- Capital T so <leader>t opens Telescope instantly instead of waiting
+map("n", "<leader>To", "<cmd>tabnew<CR>", "New tab page")
+map("n", "<leader>Tx", "<cmd>tabclose<CR>", "Close tab page")
+map("n", "<leader>Tn", "<cmd>tabnext<CR>", "Next tab page")
+map("n", "<leader>Tp", "<cmd>tabprevious<CR>", "Previous tab page")
 
--- Window management
-vim.keymap.set("n", "<leader>v", "<C-w>v", opts) -- split window vertically
-vim.keymap.set("n", "<leader>h", "<C-w>s", opts) -- split window horizontally
-vim.keymap.set("n", "<leader>se", "<C-w>=", opts) -- make split windows equal width & height
-vim.keymap.set("n", "<leader>X", ":close<CR>", opts) -- close current split window (not <leader>xs: that made <leader>x wait)
+-- ── Editing ──────────────────────────────────────────────────────────────────
 
--- Navigate between splits
-vim.keymap.set("n", "<C-k>", ":wincmd k<CR>", opts)
-vim.keymap.set("n", "<C-j>", ":wincmd j<CR>", opts)
-vim.keymap.set("n", "<C-h>", ":wincmd h<CR>", opts)
-vim.keymap.set("n", "<C-l>", ":wincmd l<CR>", opts)
+-- Visual maps use "x", not "v": "v" also covers select mode, where a snippet
+-- placeholder is active and typing one of these letters has to insert it.
+map("n", "x", '"_x', "Delete character (keep clipboard)")
+map("x", "p", "P", "Paste (keep clipboard)")
+map("x", "<", "<gv", "Unindent")
+map("x", ">", ">gv", "Indent")
+map("x", "<A-j>", ":move '>+1<CR>gv=gv", "Move lines down")
+map("x", "<A-k>", ":move '<-2<CR>gv=gv", "Move lines up")
 
--- Tabs (capital T so <leader>t opens Telescope instantly instead of waiting)
-vim.keymap.set("n", "<leader>To", ":tabnew<CR>", opts) -- open new tab
-vim.keymap.set("n", "<leader>Tx", ":tabclose<CR>", opts) -- close current tab
-vim.keymap.set("n", "<leader>Tn", ":tabn<CR>", opts) --  go to next tab
-vim.keymap.set("n", "<leader>Tp", ":tabp<CR>", opts) --  go to previous tab
+map({ "n", "x" }, "<leader>y", [["+y]], "Copy to system clipboard")
+map("n", "<leader>Y", [["+Y]], "Copy rest of line to system clipboard")
+map("n", "<leader>+", "<C-a>", "Increase number")
+map("n", "<leader>-", "<C-x>", "Decrease number")
+map("n", "<leader>j", "*``cgn", "Replace word (. repeats on the next one)")
 
--- Toggle line wrapping
-vim.keymap.set("n", "<leader>lw", "<cmd>set wrap!<CR>", opts)
+-- ── Problems (errors and warnings) ───────────────────────────────────────────
 
+-- The message itself shows up next to the line (tiny-inline-diagnostic)
+local function jump(count)
+  return function()
+    vim.diagnostic.jump({ count = count })
+  end
+end
 
--- Stay in indent mode
-vim.keymap.set("v", "<", "<gv", opts)
-vim.keymap.set("v", ">", ">gv", opts)
+map("n", "[d", jump(-1), "Previous problem")
+map("n", "]d", jump(1), "Next problem")
+-- The same without AltGr, for keyboards where [ and ] are hard to reach
+map("n", "<F8>", jump(1), "Next problem")
+map("n", "<S-F8>", jump(-1), "Previous problem")
+map("n", "<leader>dd", vim.diagnostic.open_float, "Show problem under cursor")
+map("n", "<leader>q", vim.diagnostic.setloclist, "List problems in this file")
+map("n", "<leader>do", function()
+  local on = not vim.diagnostic.is_enabled()
+  vim.diagnostic.enable(on)
+  vim.notify("Problems " .. (on and "shown" or "hidden"))
+end, "Show / hide problems")
 
--- Move text up and down
-vim.keymap.set("v", "<A-j>", ":m .+1<CR>==", opts)
-vim.keymap.set("v", "<A-k>", ":m .-2<CR>==", opts)
+-- ── Toggles and sessions ─────────────────────────────────────────────────────
 
--- Keep last yanked when pasting
-vim.keymap.set("v", "p", '"_dP', opts)
+map("n", "<leader>lw", "<cmd>set wrap!<CR>", "Toggle line wrapping")
+map("n", "<leader>ss", "<cmd>mksession! .session.vim<CR>", "Save session")
+map("n", "<leader>sl", "<cmd>source .session.vim<CR>", "Load session")
+map("n", "<leader>p", function()
+  require("core.projects").pick()
+end, "Open project")
 
--- Replace word under cursor
-vim.keymap.set("n", "<leader>j", "*``cgn", opts)
+-- ── Terminal ─────────────────────────────────────────────────────────────────
 
--- Explicitly yank to system clipboard (highlighted and entire row)
-vim.keymap.set({ "n", "v" }, "<leader>y", [["+y]])
-vim.keymap.set("n", "<leader>Y", [["+Y]])
+map({ "n", "t" }, "<F4>", function()
+  require("core.terminal").toggle()
+end, "Toggle terminal")
+map("t", "<Esc><Esc>", "<C-\\><C-n>", "Leave terminal typing mode")
+map("n", "<leader>gg", function()
+  require("core.terminal").lazygit()
+end, "Git overview (lazygit)")
 
--- Toggle diagnostics
-local diagnostics_active = true
+-- ── ASCII art and LeetCode helpers ───────────────────────────────────────────
 
-vim.keymap.set("n", "<leader>do", function()
-	diagnostics_active = not diagnostics_active
+-- "<Esc>" first, so the '< and '> marks point at the current selection
+map("x", "<leader>av", "<Esc><cmd>lua require('core.ascii_vec').convert()<CR>", "ASCII art to std::vector<std::string>")
+map("x", "<leader>ac", "<Esc><cmd>lua require('core.ascii_color').convert()<CR>", "Colorize ASCII art vector")
 
-	if diagnostics_active then
-		vim.diagnostic.enable(true)
-	else
-		vim.diagnostic.enable(false)
-	end
-end)
-
--- Diagnostic keymaps
-vim.keymap.set("n", "[d", function()
-	vim.diagnostic.jump({ count = -1, float = true })
-end, { desc = "Go to previous diagnostic message" })
-
-vim.keymap.set("n", "]d", function()
-	vim.diagnostic.jump({ count = 1, float = true })
-end, { desc = "Go to next diagnostic message" })
-
-vim.keymap.set("n", "<leader>dd", vim.diagnostic.open_float, { desc = "Open floating diagnostic message" })
-vim.keymap.set("n", "<leader>q", vim.diagnostic.setloclist, { desc = "Open diagnostics list" })
-
--- Save and load session
-vim.keymap.set("n", "<leader>ss", ":mksession! .session.vim<CR>", { noremap = true, silent = false })
-vim.keymap.set("n", "<leader>sl", ":source .session.vim<CR>", { noremap = true, silent = false })
-
-vim.keymap.set("n", "<leader>e", ":Neotree toggle<CR>", { noremap = true, silent = false })
-
-vim.keymap.set("n", "<leader>t", ":Telescope<CR>", { noremap = true, silent = false })
-
-local ascii_vec = require("core.ascii_vec")
-
-vim.keymap.set("v", "<leader>av", function()
-	local esc = vim.api.nvim_replace_termcodes("<Esc>", true, false, true)
-	vim.api.nvim_feedkeys(esc, "x", false)
-	ascii_vec.convert()
-end, { desc = "ASCII art → std::vector<std::string>" })
-
-local ascii_color = require("core.ascii_color")
-
-vim.keymap.set("v", "<leader>ac", function()
-	local esc = vim.api.nvim_replace_termcodes("<Esc>", true, false, true)
-	vim.api.nvim_feedkeys(esc, "x", false)
-	ascii_color.convert()
-end, { desc = "ASCII art → colorized std::vector<std::string>" })
-
-local lc = require("core.leetcode")
-
-vim.keymap.set("i", "<CR>", function()
-	local line = vim.api.nvim_get_current_line()
-	local num = line:match("^%s*!lc%s+(%d+)%s*$")
-	if num then
-		vim.schedule(function()
-			lc.expand(num)
-		end)
-		return vim.api.nvim_replace_termcodes("<Esc>", true, false, true)
-	end
-	-- Delegate to autopairs' CR handler (autopairs has map_cr=false so it won't double-map)
-	local ok, autopairs = pcall(require, "nvim-autopairs")
-	if ok then
-		return autopairs.autopairs_cr()
-	end
-	return vim.api.nvim_replace_termcodes("<CR>", true, false, true)
-end, { expr = true, noremap = true, replace_keycodes = false })
+-- `!lc 42` + Enter inserts LeetCode problem 42. Any other Enter goes to
+-- autopairs, which has map_cr = false so it doesn't map the key a second time.
+map("i", "<CR>", function()
+  local num = vim.api.nvim_get_current_line():match("^%s*!lc%s+(%d+)%s*$")
+  if num then
+    vim.schedule(function()
+      require("core.leetcode").expand(num)
+    end)
+    return vim.keycode("<Esc>")
+  end
+  local ok, autopairs = pcall(require, "nvim-autopairs")
+  return ok and autopairs.autopairs_cr() or vim.keycode("<CR>")
+end, "New line", { expr = true, replace_keycodes = false })
