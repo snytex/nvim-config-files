@@ -1,90 +1,60 @@
 return {
-	"akinsho/bufferline.nvim",
-	version = "*",
-	dependencies = "nvim-tree/nvim-web-devicons",
-	config = function()
-		require("bufferline").setup({
-			options = {
-				mode = "buffers",
-				themable = true,
-				numbers = "none",
-				close_command = "Bdelete! %d",
-				right_mouse_command = "Bdelete! %d",
-				left_mouse_command = "buffer %d",
-				indicator = {
-					icon = "▎",
-					style = "icon",
-				},
-				buffer_close_icon = "󰅖",
-				modified_icon = "●",
-				close_icon = "",
-				left_trunc_marker = "",
-				right_trunc_marker = "",
-				max_name_length = 18,
-				max_prefix_length = 15,
-				truncate_names = true,
-				tab_size = 18,
-				diagnostics = "nvim_lsp",
-				diagnostics_update_in_insert = false,
-				offsets = {
-					{
-						filetype = "neo-tree",
-						text = "File Explorer",
-						text_align = "center",
-						separator = true,
-					},
-				},
-				color_icons = true,
-				show_buffer_icons = true,
-				show_buffer_close_icons = true,
-				show_close_icon = true,
-				show_tab_indicators = true,
-				show_duplicate_prefix = true,
-				persist_buffer_sort = true,
-				separator_style = "thin", -- changed: angled tabs look much cleaner
-				enforce_regular_tabs = false,
-				always_show_bufferline = true,
-				hover = {
-					enabled = true,
-					delay = 200,
-					reveal = { "close" },
-				},
-			},
-			highlights = {
-				fill = {
-					bg = "NONE", -- removes the grey slab behind all tabs
-				},
-				background = {
-					bg = "NONE", -- inactive tabs blend into editor bg
-					fg = "#6b7280", -- dimmed text for inactive tabs
-				},
-				buffer_selected = {
-					bold = true,
-					italic = false, -- active tab: bold, no italic weirdness
-				},
-				buffer_visible = {
-					bg = "NONE",
-					fg = "#6b7280",
-				},
-				separator = {
-					bg = "NONE",
-					fg = "NONE",
-				},
-				separator_selected = {
-					bg = "NONE",
-					fg = "NONE",
-				},
-				separator_visible = {
-					bg = "NONE",
-					fg = "NONE",
-				},
-				indicator_selected = {
-					bg = "NONE",
-				},
-				offset_separator = {
-					bg = "NONE",
-				},
-			},
-		})
-	end,
+  "akinsho/bufferline.nvim",
+  version = "*",
+  event = "VeryLazy",
+  dependencies = "nvim-tree/nvim-web-devicons",
+  init = function()
+    -- Reserve the line from the start, so loading late doesn't push the text down
+    vim.o.showtabline = 2
+    vim.o.tabline = " "
+  end,
+  opts = {
+    options = {
+      themable = false, -- otherwise the theme's own tab colours win over the ones below
+      close_command = "Bdelete! %d",
+      right_mouse_command = "Bdelete! %d",
+      buffer_close_icon = "\u{f0156}",
+      diagnostics = "nvim_lsp",
+      offsets = {
+        {
+          filetype = "neo-tree",
+          text = "File Explorer",
+          text_align = "center",
+          separator = true,
+        },
+      },
+    },
+    highlights = {
+      fill = { bg = "NONE" }, -- removes the grey slab behind all tabs
+      background = { bg = "NONE", fg = "#555555" }, -- inactive tabs: dimmed, blend into the editor
+      buffer_visible = { bg = "NONE", fg = "#555555" },
+      buffer_selected = { fg = "#ffffff", bold = true, italic = false },
+      separator = { bg = "NONE", fg = "NONE" },
+      separator_selected = { bg = "NONE", fg = "NONE" },
+      separator_visible = { bg = "NONE", fg = "NONE" },
+      indicator_selected = { bg = "NONE", fg = "#569cd6" },
+    },
+  },
+  config = function(_, opts)
+    require("bufferline").setup(opts)
+
+    -- Every time the completion menu moves, Neovim evaluates the tabline again:
+    -- 2 to 5 ms per typed character with a dozen buffers open. Nothing in it
+    -- changes while typing except the modified mark, so reuse it until then.
+    local render = _G.nvim_bufferline
+    local line, state
+    _G.nvim_bufferline = function()
+      local typing = vim.api.nvim_get_mode().mode:find("^i") ~= nil
+      local now = typing
+        and table.concat({ vim.api.nvim_get_current_buf(), tostring(vim.bo.modified), vim.o.columns }, " ")
+      if not typing or now ~= state then
+        line, state = render(), now
+      end
+      return line
+    end
+    vim.api.nvim_create_autocmd("InsertLeave", {
+      group = vim.api.nvim_create_augroup("bufferline-typing", { clear = true }),
+      command = "redrawtabline",
+    })
+  end,
 }
