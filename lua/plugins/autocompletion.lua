@@ -27,6 +27,30 @@ local kind_icons = {
   TypeParameter = "\u{f0284}",
 }
 
+-- Takes Supermaven's grey suggestion, if there is one
+local function accept_suggestion()
+  local preview = package.loaded["supermaven-nvim.completion_preview"]
+  if preview and preview.has_suggestion() then
+    vim.schedule(preview.on_accept_suggestion)
+    return true
+  end
+end
+
+-- glsl_analyzer sends every overload of a function as its own item, so
+-- `smoothstep` would be listed four times. Not for other languages: their equal
+-- labels can be different things, such as the same class from two namespaces.
+local function one_per_overload(ctx, items)
+  if vim.bo[ctx.bufnr].filetype ~= "glsl" then
+    return items
+  end
+  local seen = {}
+  return vim.tbl_filter(function(item)
+    local new = not seen[item.label]
+    seen[item.label] = true
+    return new
+  end, items)
+end
+
 local border = { border = "rounded", scrollbar = false }
 
 return {
@@ -40,7 +64,7 @@ return {
   opts = {
     keymap = {
       preset = "default", -- <C-n>/<C-p>, <C-y> accept, <C-e> cancel, <C-b>/<C-f> docs, <C-Space>
-      ["<Tab>"] = { "accept", "snippet_forward", "fallback" },
+      ["<Tab>"] = { "accept", "snippet_forward", accept_suggestion, "fallback" },
       ["<S-Tab>"] = { "select_prev", "snippet_backward", "fallback" },
       ["<C-l>"] = { "snippet_forward" },
       ["<C-h>"] = { "snippet_backward" },
@@ -97,7 +121,8 @@ return {
     sources = {
       per_filetype = { lua = { inherit_defaults = true, "lazydev" } },
       providers = {
-        lsp = { fallbacks = {} }, -- buffer words show next to LSP results, not only instead of them
+        -- Without fallbacks, buffer words show next to LSP results, not only instead of them
+        lsp = { fallbacks = {}, transform_items = one_per_overload },
         snippets = { name = "Snippet" },
         lazydev = { name = "LazyDev", module = "lazydev.integrations.blink", score_offset = 100 },
       },
