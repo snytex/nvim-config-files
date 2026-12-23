@@ -6,3 +6,12 @@ If:
   PathMatch: [.*\.c]
 CompileFlags:
   Remove: [-std=c++23]
+---
+# Libraries are there to be read, not fixed: no warnings in their files.
+If:
+  PathMatch: [.*/_deps/.*, .*/third_party/.*, .*/external/.*, .*/vendor/.*]
+Diagnostics:
+  Suppress: "*"
+  UnusedIncludes: None
+  ClangTidy:
+    Remove: "*"

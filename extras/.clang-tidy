@@ -1,0 +1,26 @@
+# Checks for C/C++ projects that have no .clang-tidy of their own (copy to
+# ~/.clang-tidy). clangd and the clang-tidy command both use the nearest one.
+# Only checks that point at likely bugs or wasted work: nothing about style,
+# clang-format handles that.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-invalid-enum-default-initialization,
+  -bugprone-narrowing-conversions,
+  -bugprone-throwing-static-initialization,
+  -bugprone-unchecked-optional-access,
+  performance-*,
+  -performance-avoid-endl,
+  -performance-enum-size,
+  misc-definitions-in-headers,
+  misc-unused-alias-decls,
+  misc-unused-using-decls,
+  modernize-make-shared,
+  modernize-make-unique,
+  modernize-use-nullptr,
+  modernize-use-override,
+  readability-container-size-empty,
+  readability-misleading-indentation
