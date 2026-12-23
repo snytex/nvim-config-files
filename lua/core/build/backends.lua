@@ -20,10 +20,13 @@ local SANITIZE_ENV = {
 
 M.errorformat = table.concat({
   "%DEntering directory '%f',%Dmake%.%#: Entering directory '%f',%Xmake%.%#: Leaving directory '%f'",
+  "%EERROR: %f:%l: %m", -- glslangValidator
+  "%Eerror: %m,%Eerror[%.%#]: %m,%Wwarning: %m,%C %#--> %f:%l:%c,%-C %#|%.%#,%-C%*\\d |%.%#", -- rustc, before the catch-all of the next one
   "%ECMake Error at %f:%l (%.%#):,%-C,%C  %m",
-  "%Eerror: %m,%Eerror[%.%#]: %m,%Wwarning: %m,%C %#--> %f:%l:%c,%-C %#|%.%#,%-C%*\\d |%.%#", -- rustc
   "%f:%l:%c: fatal %trror: %m,%f:%l:%c: %trror: %m,%f:%l:%c: %tarning: %m,%f:%l:%c: %tote: %m",
   "%f:%l: %trror: %m", -- glslc
+  "%E%*[^ ]ld: %f:%l:(%*[^)]): %m,%E%f:%l:(%*[^)]): %m", -- undefined references
+  "%Eld.lld: error: %m,%C>>> referenced by %.%#(%f:%l)%.%#,%-C>>>%.%#",
   "%-G%.%#",
 }, ",")
 
@@ -36,7 +39,9 @@ function M.progress(line)
   return line:match("^%s*Compiling (%S+)") or line:match("^%-%- (.*)")
 end
 
-local function exists(...) return vim.uv.fs_stat(vim.fs.joinpath(...)) ~= nil end
+local function exists(...)
+  return vim.uv.fs_stat(vim.fs.joinpath(...)) ~= nil
+end
 
 function M.detect(file, ft)
   local found
@@ -44,13 +49,15 @@ function M.detect(file, ft)
     if dir == vim.env.HOME then
       break
     end
-    local kind = exists(dir, "CMakeLists.txt") and "cmake" or exists(dir, "Cargo.toml") and "cargo" or exists(dir, "Makefile") and "make"
+    local kind = exists(dir, "CMakeLists.txt") and "cmake"
+      or exists(dir, "Cargo.toml") and "cargo"
+      or exists(dir, "Makefile") and "make"
     -- A CMake subdirectory is built from the top of the project
     if kind and (not found or (kind == "cmake" and found.kind == "cmake")) then
       found = { kind = kind, root = dir, file = file, ft = ft }
     end
   end
-  if not found and file ~= "" and (ft == "c" or ft == "cpp" or ft == "rust") then
+  if not found and (ft == "c" or ft == "cpp" or ft == "rust") and not file:find("%.h%w*$") then
     found = { kind = "single", root = vim.fs.dirname(file), file = file, ft = ft }
   end
   return found
@@ -60,7 +67,10 @@ end
 function M.configs(project)
   if project.kind == "make" then
     return { "Debug" } -- the Makefile has its own flags
-  elseif project.kind == "cmake" and (exists(project.root, "CMakePresets.json") or exists(project.root, "CMakeUserPresets.json")) then
+  elseif
+    project.kind == "cmake"
+    and (exists(project.root, "CMakePresets.json") or exists(project.root, "CMakeUserPresets.json"))
+  then
     local out = vim.system({ "cmake", "--list-presets" }, { cwd = project.root }):wait().stdout
     return vim.iter(out:gmatch('\n%s+"([^"]+)"')):totable(), true
   end
@@ -72,7 +82,9 @@ function M.config(project, settings)
   if vim.list_contains(names, settings.config) then
     return settings.config
   end
-  return vim.iter(names):find(function(name) return name:lower():find("debug") end) or names[1]
+  return vim.iter(names):find(function(name)
+    return name:lower():find("debug")
+  end) or names[1]
 end
 
 --- Which program to start. Asks once when there are several, then remembers.
@@ -90,7 +102,9 @@ end
 
 -- CMake -----------------------------------------------------------------------
 
-local function read_json(path) return vim.json.decode(vim.fn.readblob(path)) end
+local function read_json(path)
+  return vim.json.decode(vim.fn.readblob(path))
+end
 
 --- Build type of an already configured directory
 local function configured_as(dir, root)
@@ -168,7 +182,9 @@ function M.cmake(project, ctx)
       vim.list_extend(configure, { "-DCMAKE_C_FLAGS=" .. SANITIZE, "-DCMAKE_CXX_FLAGS=" .. SANITIZE })
     end
     if built_as and built_as ~= build_type then
-      ctx.notify(('%s had the build type "%s", switched it to %s'):format(vim.fs.relpath(root, dir), built_as, build_type))
+      ctx.notify(
+        ('%s had the build type "%s", switched it to %s'):format(vim.fs.relpath(root, dir), built_as, build_type)
+      )
       built_as = nil
     end
   end
@@ -222,7 +238,11 @@ function M.cargo(project, ctx)
   end
   local code, lines = ctx.sh(cmd, project.root)
   if code ~= 0 then
-    return nil, vim.tbl_filter(function(line) return line:sub(1, 1) ~= "{" end, lines), project.root
+    local _, manifest = ctx.sh({ "cargo", "locate-project", "--workspace", "--message-format=plain" }, project.root)
+    lines = vim.tbl_filter(function(line)
+      return line:sub(1, 1) ~= "{"
+    end, lines)
+    return nil, lines, vim.fs.dirname(manifest[1] or project.root .. "/Cargo.toml")
   end
   local programs = {}
   for _, line in ipairs(lines) do
@@ -249,6 +269,9 @@ function M.make(project, ctx)
     end
   end
   local name = ctx.need_program and choose(ctx, programs)
+  if name and not vim.system({ "readelf", "-S", programs[name] }):wait().stdout:find(".debug_info", 1, true) then
+    ctx.notify("No debug info, so breakpoints won't work: add -g to the compiler flags in the Makefile", "WARN")
+  end
   return name and { name = name, path = programs[name], lang = "cpp" }
 end
 

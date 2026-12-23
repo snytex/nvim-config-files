@@ -4,7 +4,9 @@ local M = {}
 local FILE = vim.fs.joinpath(vim.fn.stdpath("state"), "breakpoints.json")
 
 local function read()
-  local ok, saved = pcall(function() return vim.json.decode(vim.fn.readblob(FILE)) end)
+  local ok, saved = pcall(function()
+    return vim.json.decode(vim.fn.readblob(FILE))
+  end)
   return ok and saved or {}
 end
 
@@ -56,8 +58,9 @@ function M.setup()
   })
   vim.api.nvim_create_autocmd({ "BufUnload", "VimLeavePre" }, {
     group = group,
-    callback = function()
-      if package.loaded["dap.breakpoints"] then
+    callback = function(ev)
+      -- While exiting, VimLeavePre has saved already and then every buffer unloads
+      if package.loaded["dap.breakpoints"] and (ev.event == "VimLeavePre" or vim.v.exiting == vim.NIL) then
         M.save()
       end
     end,
