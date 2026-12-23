@@ -1,0 +1,95 @@
+{
+  "Copy + move constructors and assignments": {
+    "prefix": "cpmv",
+    "body": [
+      "${CLASS_NAME}(const ${CLASS_NAME}& other) {",
+      "\t$2",
+      "}",
+      "",
+      "${CLASS_NAME}& operator=(const ${CLASS_NAME}& other) {",
+      "\tif (this != &other) {",
+      "\t\t$3",
+      "\t}",
+      "\treturn *this;",
+      "}",
+      "",
+      "${CLASS_NAME}(${CLASS_NAME}&& other) noexcept {",
+      "\t$4",
+      "}",
+      "",
+      "${CLASS_NAME}& operator=(${CLASS_NAME}&& other) noexcept {",
+      "\tif (this != &other) {",
+      "\t\t$5",
+      "\t}",
+      "\treturn *this;",
+      "}"
+    ]
+  },
+  "Defaulted copy + move": {
+    "prefix": "cpmvd",
+    "body": [
+      "${CLASS_NAME}(const ${CLASS_NAME}&) = default;",
+      "${CLASS_NAME}& operator=(const ${CLASS_NAME}&) = default;",
+      "${CLASS_NAME}(${CLASS_NAME}&&) noexcept = default;",
+      "${CLASS_NAME}& operator=(${CLASS_NAME}&&) noexcept = default;"
+    ]
+  },
+  "Copy constructor and assignment (moves fall back to copy)": {
+    "prefix": "cponly",
+    "body": [
+      "${CLASS_NAME}(const ${CLASS_NAME}& other) {",
+      "\t$2",
+      "}",
+      "",
+      "${CLASS_NAME}& operator=(const ${CLASS_NAME}& other) {",
+      "\tif (this != &other) {",
+      "\t\t$3",
+      "\t}",
+      "\treturn *this;",
+      "}"
+    ]
+  },
+  "Defaulted copy (moves fall back to copy)": {
+    "prefix": "cponlyd",
+    "body": [
+      "${CLASS_NAME}(const ${CLASS_NAME}&) = default;",
+      "${CLASS_NAME}& operator=(const ${CLASS_NAME}&) = default;"
+    ]
+  },
+  "Move constructor and assignment, copy deleted": {
+    "prefix": "mvonly",
+    "body": [
+      "${CLASS_NAME}(const ${CLASS_NAME}&) = delete;",
+      "${CLASS_NAME}& operator=(const ${CLASS_NAME}&) = delete;",
+      "",
+      "${CLASS_NAME}(${CLASS_NAME}&& other) noexcept {",
+      "\t$2",
+      "}",
+      "",
+      "${CLASS_NAME}& operator=(${CLASS_NAME}&& other) noexcept {",
+      "\tif (this != &other) {",
+      "\t\t$3",
+      "\t}",
+      "\treturn *this;",
+      "}"
+    ]
+  },
+  "Defaulted move, deleted copy": {
+    "prefix": "mvonlyd",
+    "body": [
+      "${CLASS_NAME}(const ${CLASS_NAME}&) = delete;",
+      "${CLASS_NAME}& operator=(const ${CLASS_NAME}&) = delete;",
+      "${CLASS_NAME}(${CLASS_NAME}&&) noexcept = default;",
+      "${CLASS_NAME}& operator=(${CLASS_NAME}&&) noexcept = default;"
+    ]
+  },
+  "Non-copyable, non-movable": {
+    "prefix": "nocpmv",
+    "body": [
+      "${CLASS_NAME}(const ${CLASS_NAME}&) = delete;",
+      "${CLASS_NAME}& operator=(const ${CLASS_NAME}&) = delete;",
+      "${CLASS_NAME}(${CLASS_NAME}&&) noexcept = delete;",
+      "${CLASS_NAME}& operator=(${CLASS_NAME}&&) noexcept = delete;"
+    ]
+  }
+}

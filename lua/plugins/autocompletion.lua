@@ -1,204 +1,117 @@
-return { -- Autocompletion
-	"hrsh7th/nvim-cmp",
-	dependencies = {
-		{
-			"L3MON4D3/LuaSnip",
-			build = (function()
-				if vim.fn.has("win32") == 1 or vim.fn.executable("make") == 0 then
-					return
-				end
-				return "make install_jsregexp"
-			end)(),
-			dependencies = {
-				{
-					"rafamadriz/friendly-snippets",
-					config = function()
-						require("luasnip.loaders.from_vscode").lazy_load()
-					end,
-				},
-			},
-		},
-		"saadparwaiz1/cmp_luasnip",
-		"hrsh7th/cmp-nvim-lsp",
-		"hrsh7th/cmp-buffer",
-		"hrsh7th/cmp-path",
-	},
-	config = function()
-		local cmp = require("cmp")
-		local luasnip = require("luasnip")
-		luasnip.config.setup({})
-		-- Own snippets, one <filetype>.lua per language
-		require("luasnip.loaders.from_lua").lazy_load({ paths = { vim.fn.stdpath("config") .. "/snippets" } })
+-- Glyphs are written as escapes because a paste once stripped half of them.
+local kind_icons = {
+  Text = "\u{f027f}",
+  Method = "m",
+  Function = "\u{f0295}",
+  Constructor = "\u{f425}",
+  Field = "\u{e716}",
+  Variable = "\u{f01a7}",
+  Class = "\u{f0317}",
+  Interface = "\u{f0e8}",
+  Module = "\u{f487}",
+  Property = "\u{f0ad}",
+  Unit = "\u{e21f}",
+  Value = "\u{f03a0}",
+  Enum = "\u{f15d}",
+  Keyword = "\u{f030b}",
+  Snippet = "\u{f0c4}",
+  Color = "\u{f03d8}",
+  File = "\u{f0219}",
+  Reference = "\u{f481}",
+  Folder = "\u{f024b}",
+  EnumMember = "\u{f15d}",
+  Constant = "\u{f01fd}",
+  Struct = "\u{f1b3}",
+  Event = "\u{f0e7}",
+  Operator = "\u{f0195}",
+  TypeParameter = "\u{f0284}",
+}
 
-		-- After a deletion, re-request completions from the LSP so the real
-		-- symbols come back instead of the stale fuzzy list cmp was filtering.
-		-- Debounced: holding <BS> keeps resetting the timer, so we only refetch
-		-- once you pause (no per-keystroke lag), and only inside a word.
-		-- With no word left, drop the list instead: cmp ignores deletions, so a
-		-- word retyped at the same column would keep filtering the old results.
-		local uv = vim.uv or vim.loop
-		local retrigger_timer = nil
-		local function retrigger_after_delete()
-			if retrigger_timer then
-				retrigger_timer:stop()
-				retrigger_timer:close()
-				retrigger_timer = nil
-			end
-			retrigger_timer = uv.new_timer()
-			retrigger_timer:start(
-				120,
-				0,
-				vim.schedule_wrap(function()
-					if retrigger_timer then
-						retrigger_timer:stop()
-						retrigger_timer:close()
-						retrigger_timer = nil
-					end
-					if not vim.api.nvim_get_mode().mode:match("^i") then
-						return
-					end
-					local col = vim.fn.col(".") - 1
-					local before = vim.fn.getline("."):sub(1, col)
-					if before:match("[%w_]$") then
-						cmp.complete()
-					elseif not cmp.close() then
-						cmp.core:reset()
-					end
-				end)
-			)
-		end
+local border = { border = "rounded", scrollbar = false }
 
-		local kind_icons = {
-			Text = "󰉿",
-			Method = "m",
-			Function = "󰊕",
-			Constructor = "",
-			Field = "",
-			Variable = "󰆧",
-			Class = "󰌗",
-			Interface = "",
-			Module = "",
-			Property = "",
-			Unit = "",
-			Value = "󰎠",
-			Enum = "",
-			Keyword = "󰌋",
-			Snippet = "",
-			Color = "󰏘",
-			File = "󰈙",
-			Reference = "",
-			Folder = "󰉋",
-			EnumMember = "",
-			Constant = "󰇽",
-			Struct = "",
-			Event = "",
-			Operator = "󰆕",
-			TypeParameter = "󰊄",
-		}
+return {
+  "saghen/blink.cmp",
+  version = "1.*", -- releases ship the prebuilt fuzzy matcher
+  event = "InsertEnter",
+  dependencies = { "rafamadriz/friendly-snippets" },
 
-		cmp.setup({
-			snippet = {
-				expand = function(args)
-					luasnip.lsp_expand(args.body)
-				end,
-			},
-			completion = { completeopt = "menu,menuone,noinsert" },
-			-- Big projects (e.g. Unity IL2CPP interop with ~11k types in scope) make
-			-- OmniSharp take 0.6-2s per request; the 500ms default dropped LSP results.
-			performance = { fetching_timeout = 3000, max_view_entries = 200 },
+  ---@module "blink.cmp"
+  ---@type blink.cmp.Config
+  opts = {
+    keymap = {
+      preset = "default", -- <C-n>/<C-p>, <C-y> accept, <C-e> cancel, <C-b>/<C-f> docs, <C-Space>
+      ["<Tab>"] = { "accept", "snippet_forward", "fallback" },
+      ["<S-Tab>"] = { "select_prev", "snippet_backward", "fallback" },
+      ["<C-l>"] = { "snippet_forward" },
+      ["<C-h>"] = { "snippet_backward" },
+      ["<C-k>"] = false, -- signature help, see core/signature.lua
+    },
 
-			-- ── Window styling ───────────────────────────────────────────
-			window = {
-				completion = cmp.config.window.bordered({
-					border = "rounded", -- ← change
-					winhighlight = "Normal:CmpNormal,CursorLine:CmpSelected,Search:None,FloatBorder:CmpBorder",
-					scrollbar = false,
-					side_padding = 1,
-				}),
-				documentation = cmp.config.window.bordered({
-					border = "rounded", -- ← change
-					winhighlight = "Normal:CmpDocNormal,FloatBorder:CmpBorder",
-					scrollbar = false,
-				}),
-			},
-			-- ─────────────────────────────────────────────────────────────
+    completion = {
+      -- Deleting inside a word brings the candidates for what is left of it back
+      trigger = { show_on_backspace_in_keyword = true },
+      list = { selection = { preselect = true, auto_insert = false } },
+      menu = vim.tbl_extend("error", border, {
+        max_height = 12, -- ten items, the border counts too
+        winhighlight = "Normal:CmpNormal,FloatBorder:CmpBorder,CursorLine:CmpSelected,Search:None",
+        draw = {
+          columns = { { "label" }, { "kind_icon" }, { "source_name" } },
+          components = {
+            label = {
+              text = function(ctx)
+                return ctx.label
+              end,
+            },
+            -- The colours nvim-cmp used: the theme's own for some kinds, `Special` for the rest
+            kind_icon = {
+              highlight = function(ctx)
+                local group = "CmpItemKind" .. ctx.kind
+                return { { group = vim.fn.hlexists(group) == 1 and group or "Special", priority = 20000 } }
+              end,
+            },
+            source_name = {
+              text = function(ctx)
+                return "[" .. ctx.source_name .. "]"
+              end,
+            },
+          },
+        },
+      }),
+      documentation = {
+        auto_show = true,
+        auto_show_delay_ms = 150,
+        window = vim.tbl_extend("error", border, {
+          winhighlight = "Normal:CmpDocNormal,FloatBorder:CmpBorder",
+        }),
+      },
+    },
 
-			mapping = cmp.mapping.preset.insert({
-				["<C-n>"] = cmp.mapping.select_next_item(),
-				["<C-p>"] = cmp.mapping.select_prev_item(),
-				["<C-b>"] = cmp.mapping.scroll_docs(-4),
-				["<C-f>"] = cmp.mapping.scroll_docs(4),
-				["<C-y>"] = cmp.mapping.confirm({ select = true }),
-				["<C-Space>"] = cmp.mapping.complete({}),
-				["<C-l>"] = cmp.mapping(function()
-					if luasnip.expand_or_locally_jumpable() then
-						luasnip.expand_or_jump()
-					end
-				end, { "i", "s" }),
-				["<C-h>"] = cmp.mapping(function()
-					if luasnip.locally_jumpable(-1) then
-						luasnip.jump(-1)
-					end
-				end, { "i", "s" }),
-				["<Tab>"] = cmp.mapping(function(fallback)
-					if cmp.visible() then
-						if cmp.get_selected_entry() then
-							cmp.confirm({ select = false })
-						else
-							cmp.select_next_item()
-						end
-					elseif luasnip.expand_or_locally_jumpable() then
-						luasnip.expand_or_jump()
-					else
-						fallback()
-					end
-				end, { "i", "s" }),
-				["<S-Tab>"] = cmp.mapping(function(fallback)
-					if cmp.visible() then
-						cmp.select_prev_item()
-					elseif luasnip.locally_jumpable(-1) then
-						luasnip.jump(-1)
-					else
-						fallback()
-					end
-				end, { "i", "s" }),
+    appearance = { kind_icons = kind_icons },
 
-				-- Deleting text re-queries the LSP instead of fuzzy-filtering
-				-- the stale candidate list (fixes GL_ARRRD_V → GL_ARR chokepoint).
-				["<BS>"] = cmp.mapping(function(fallback)
-					fallback()
-					retrigger_after_delete()
-				end, { "i" }),
-				["<C-w>"] = cmp.mapping(function(fallback)
-					fallback()
-					retrigger_after_delete()
-				end, { "i" }),
-				["<C-u>"] = cmp.mapping(function(fallback)
-					fallback()
-					retrigger_after_delete()
-				end, { "i" }),
-			}),
-			sources = {
-				{ name = "lazydev", group_index = 0 },
-				{ name = "nvim_lsp" },
-				{ name = "luasnip" },
-				{ name = "buffer" },
-				{ name = "path" },
-			},
-			-- swap fields order so icon sits after the label
-			formatting = {
-				fields = { "abbr", "kind", "menu" }, -- ← change
-				format = function(entry, vim_item)
-					vim_item.kind = string.format(" %s", kind_icons[vim_item.kind])
-					vim_item.menu = ({
-						nvim_lsp = "[LSP]",
-						luasnip = "[Snippet]",
-						buffer = "[Buffer]",
-						path = "[Path]",
-					})[entry.source.name]
-					return vim_item
-				end,
-			},
-		})
-	end,
+    snippets = {
+      expand = function(body)
+        vim.snippet.expand(require("core.class_name").fill(body))
+      end,
+    },
+
+    sources = {
+      per_filetype = { lua = { inherit_defaults = true, "lazydev" } },
+      providers = {
+        lsp = { fallbacks = {} }, -- buffer words show next to LSP results, not only instead of them
+        snippets = { name = "Snippet" },
+        lazydev = { name = "LazyDev", module = "lazydev.integrations.blink", score_offset = 100 },
+      },
+    },
+
+    fuzzy = {
+      -- Its database is fsynced, which takes seconds on this SSD when it is busy
+      frecency = { enabled = false },
+      -- Only forgive typos in long words, or `win` also lists `include`
+      max_typos = function(keyword)
+        return math.floor(#keyword / 8)
+      end,
+    },
+
+    cmdline = { enabled = false },
+  },
 }
