@@ -1,8 +1,8 @@
 -- Paint the cursor in the syntax color of the text under it.
 --
--- Points 'guicursor' at the `Cursor` group and keeps that group's bg on the
--- foreground color at the cursor. kitty applies the color to its own cursor
--- (and its cursor_trail), so there's no animation plugin involved.
+-- Points 'guicursor' at a group whose bg is the foreground color at the cursor.
+-- kitty applies the color to its own cursor (and its cursor_trail), so there's
+-- no animation plugin involved.
 local M = {}
 
 local function hex(n)
@@ -55,24 +55,36 @@ local function color_at_cursor()
   return hex(tonumber(vim.fn.synIDattr(syn, "fg#"):sub(2), 16))
 end
 
+local SHAPES = "n-v-c-sm:block-%s,i-ci-ve:ver25-%s,r-cr-o:hor20-%s,t:block-blinkon500-blinkoff500-TermCursor"
+
+-- One group per color, made on first use. Recoloring a single `Cursor` group
+-- would be simpler, but any highlight change makes Neovim redraw every window.
+local groups = {}
+
+local function group_for(fg)
+  if not groups[fg] then
+    groups[fg] = "Cursor_" .. fg:sub(2)
+    vim.api.nvim_set_hl(0, groups[fg], { bg = fg, fg = "#1e1e1e" })
+  end
+  return groups[fg]
+end
+
 local last
 
 local function sync()
-  local fg = color_at_cursor() or fg_of("Normal") or "#d4d4d4"
-  if fg ~= last then
-    last = fg
-    vim.api.nvim_set_hl(0, "Cursor", { bg = fg, fg = "#1e1e1e" })
+  local group = group_for(color_at_cursor() or fg_of("Normal") or "#d4d4d4")
+  if group ~= last then
+    last = group
+    vim.o.guicursor = SHAPES:gsub("%%s", group)
   end
 end
 
 function M.setup()
-  vim.o.guicursor = "n-v-c-sm:block-Cursor,i-ci-ve:ver25-Cursor,r-cr-o:hor20-Cursor,t:block-blinkon500-blinkoff500-TermCursor"
-
   vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "ModeChanged", "BufEnter", "ColorScheme" }, {
     group = vim.api.nvim_create_augroup("syntax-cursor-color", { clear = true }),
     callback = function(ev)
-      if ev.event == "ColorScheme" then
-        last = nil
+      if ev.event == "ColorScheme" then -- cleared the groups
+        groups, last = {}, nil
       end
       sync()
     end,
