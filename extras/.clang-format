@@ -75,3 +75,18 @@ ReferenceAlignment: Left
 # Hands off my includes: no sorting, no regrouping, no merging blocks
 SortIncludes: Never
 IncludeBlocks: Preserve
+---
+# C#: all of the above, minus the alignment. clang-format doesn't understand
+# generic and array types well enough to put C# declarations in columns.
+Language: CSharp
+AlignConsecutiveAssignments: None
+AlignConsecutiveDeclarations: None
+
+# `///<summary>` stays; adding a space turned it into `///< summary>`
+SpacesInLineCommentPrefix:
+  Minimum: 0
+---
+# Java: same as C#
+Language: Java
+AlignConsecutiveAssignments: None
+AlignConsecutiveDeclarations: None
