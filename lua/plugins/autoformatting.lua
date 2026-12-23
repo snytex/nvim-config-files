@@ -21,30 +21,35 @@ local function clang_format_style(ctx)
     return "file:" .. vim.fn.stdpath("config") .. "/extras/.clang-format"
   end
   local width, tabs, columns = style.current(ctx.buf)
-  return ("{BasedOnStyle: InheritParentConfig, IndentWidth: %d, TabWidth: %d, ContinuationIndentWidth: %d, "):format(
-    width,
-    width,
-    width
-  ) .. ("ConstructorInitializerIndentWidth: %d, AccessModifierOffset: -%d, UseTab: %s, ColumnLimit: %d}"):format(
-    width,
-    width,
-    tabs and "ForIndentation" or "Never",
-    columns
-  )
+  local overrides = {
+    "BasedOnStyle: InheritParentConfig",
+    "IndentWidth: " .. width,
+    "TabWidth: " .. width,
+    "ContinuationIndentWidth: " .. width,
+    "ConstructorInitializerIndentWidth: " .. width,
+    "AccessModifierOffset: -" .. width,
+    "UseTab: " .. (tabs and "ForIndentation" or "Never"),
+    "ColumnLimit: " .. columns,
+  }
+  return "{" .. table.concat(overrides, ", ") .. "}"
 end
 
--- The first error a formatter printed, without the file name and other padding.
+-- The first error a formatter printed and its line, without the file name and
+-- the source excerpt.
 local function reason(err, buf)
   local text = err:gsub("^Formatter '.-' error: ", ""):gsub("%s+", " ")
+  local line = text:match("(%d+):%d+")
   for _, noise in ipairs({
     vim.pesc(vim.api.nvim_buf_get_name(buf)) .. ":? ?",
     "^.-error parsing: %- ",
     "%[error%] ",
     "^error: ",
+    " %-%-> .*$",
+    " %[error%].*$",
   }) do
     text = text:gsub(noise, "", 1)
   end
-  return vim.trim(text)
+  return (line and "line " .. line .. ": " or "") .. vim.trim(text)
 end
 
 -- One line at the bottom when a save goes through unformatted, and then quiet
@@ -69,7 +74,7 @@ local function hint(buf)
       return
     end
     vim.b[buf].format_failed = true
-    local text = "Not formatted: " .. reason(err, buf)
+    local text = "Not formatted, " .. reason(err, buf)
     vim.schedule(function()
       vim.cmd.redraw() -- so it replaces the "written" message instead of stacking up
       vim.api.nvim_echo({ { vim.fn.strcharpart(text, 0, vim.o.columns - 12), "WarningMsg" } }, true, {})
