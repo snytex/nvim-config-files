@@ -1,113 +1,89 @@
+local function dap()
+  return require("dap")
+end
+
+--- Calls a function of core/build/debugger.lua, which loads nvim-dap when first needed
+local function debugger(action)
+  return function()
+    require("core.build.debugger")[action]()
+  end
+end
+
+local function step(action)
+  return function()
+    dap()[action]()
+  end
+end
+
+-- Building and running needs no plugin, so these don't load nvim-dap
+local BUILD_KEYS = {
+  { "<F7>", "build", "Build" },
+  { "<C-F5>", "run", "Run without debugging", { "n", "t" } }, -- "t": also from the running program
+  { "<leader>mb", "build", "[M]ake: [B]uild (F7)" },
+  { "<leader>mr", "run", "[M]ake: build and [R]un (Ctrl-F5)" },
+  { "<leader>ma", "set_args", "[M]ake: program [A]rguments" },
+  { "<leader>mt", "pick_target", "[M]ake: choose which program [T]o start" },
+  { "<leader>mc", "pick_config", "[M]ake: [C]hoose Debug, Release or Sanitizers" },
+  { "<leader>mg", "reconfigure", "[M]ake: run CMake again (finds new files) and build" },
+  { "<leader>mx", "cancel", "[M]ake: cancel the build" },
+}
+
 return {
-	"mfussenegger/nvim-dap",
-	dependencies = {
-		"rcarriga/nvim-dap-ui",
-		"nvim-neotest/nvim-nio",
-		"theHamsta/nvim-dap-virtual-text",
-	},
-	-- <leader>do stays the diagnostics toggle (core/keymaps.lua), so step-out is <leader>dO
-	keys = {
-		{ "<F5>", function() require("dap").continue() end, desc = "Debug: Start/Continue" },
-		{ "<F10>", function() require("dap").step_over() end, desc = "Debug: Step Over" },
-		{ "<F11>", function() require("dap").step_into() end, desc = "Debug: Step Into" },
-		{ "<F12>", function() require("dap").step_out() end, desc = "Debug: Step Out" },
-		{ "<leader>db", function() require("dap").toggle_breakpoint() end, desc = "[D]ebug [B]reakpoint" },
-		{ "<leader>dB", function() require("dap").set_breakpoint(vim.fn.input("Condition: ")) end, desc = "[D]ebug conditional [B]reakpoint" },
-		{ "<leader>dc", function() require("dap").continue() end, desc = "[D]ebug [C]ontinue" },
-		{ "<leader>dl", function() require("dap").run_last() end, desc = "[D]ebug run [L]ast" },
-		{ "<leader>dn", function() require("dap").step_over() end, desc = "[D]ebug [N]ext (step over)" },
-		{ "<leader>di", function() require("dap").step_into() end, desc = "[D]ebug Step [I]nto" },
-		{ "<leader>dO", function() require("dap").step_out() end, desc = "[D]ebug Step [O]ut" },
-		{ "<leader>dr", function() require("dap").repl.open() end, desc = "[D]ebug [R]EPL" },
-		{ "<leader>du", function() require("dapui").toggle() end, desc = "[D]ebug [U]I" },
-		{ "<leader>dq", function() require("dap").terminate() end, desc = "[D]ebug [Q]uit" },
-	},
-	config = function()
-		local dap = require("dap")
-		local dapui = require("dapui")
-
-		require("nvim-dap-virtual-text").setup()
-
-		dapui.setup()
-
-		dap.listeners.before.attach.dapui_config = function() dapui.open() end
-		dap.listeners.before.launch.dapui_config = function() dapui.open() end
-		dap.listeners.before.event_terminated.dapui_config = function() dapui.close() end
-		dap.listeners.before.event_exited.dapui_config = function() dapui.close() end
-
-		-- C/C++ (and Rust) via gdb's built-in DAP mode (gdb >= 14), no extra adapter
-		dap.adapters.gdb = {
-			type = "executable",
-			command = "gdb",
-			args = { "--interpreter=dap", "--eval-command", "set print pretty on" },
-		}
-
-		-- Remember the last binary so re-launching is just <CR>
-		local last_program = nil
-		local function pick_program()
-			last_program = vim.fn.input("Path to executable: ", last_program or (vim.fn.getcwd() .. "/"), "file")
-			return last_program
-		end
-
-		dap.configurations.cpp = {
-			{
-				name = "Launch (gdb)",
-				type = "gdb",
-				request = "launch",
-				program = pick_program,
-				cwd = "${workspaceFolder}",
-				stopAtBeginningOfMainSubprogram = false,
-			},
-			{
-				name = "Launch with arguments (gdb)",
-				type = "gdb",
-				request = "launch",
-				program = pick_program,
-				args = function()
-					return vim.split(vim.fn.input("Arguments: "), " ", { trimempty = true })
-				end,
-				cwd = "${workspaceFolder}",
-				stopAtBeginningOfMainSubprogram = false,
-			},
-			{
-				name = "Attach to process (gdb)",
-				type = "gdb",
-				request = "attach",
-				pid = require("dap.utils").pick_process,
-				cwd = "${workspaceFolder}",
-			},
-		}
-		dap.configurations.c = dap.configurations.cpp
-		dap.configurations.rust = dap.configurations.cpp
-
-		-- C# via netcoredbg
-		dap.adapters.coreclr = {
-			type = "executable",
-			command = vim.fn.stdpath("data") .. "/mason/bin/netcoredbg",
-			args = { "--interpreter=vscode" },
-		}
-
-		dap.configurations.cs = {
-			{
-				type = "coreclr",
-				name = "Launch (netcoredbg)",
-				request = "launch",
-				program = function()
-					return vim.fn.input("Path to dll: ", vim.fn.getcwd() .. "/bin/Debug/", "file")
-				end,
-			},
-			{
-				type = "coreclr",
-				name = "Attach (netcoredbg)",
-				request = "attach",
-				processId = require("dap.utils").pick_process,
-			},
-		}
-
-		-- Breakpoint styling (plain Unicode so it renders without a Nerd Font glyph)
-		vim.fn.sign_define("DapBreakpointRejected", { text = "○", texthl = "DiagnosticHint", linehl = "", numhl = "" })
-		vim.fn.sign_define("DapBreakpoint", { text = "●", texthl = "DiagnosticError", linehl = "", numhl = "" })
-		vim.fn.sign_define("DapBreakpointCondition", { text = "◆", texthl = "DiagnosticWarn", linehl = "", numhl = "" })
-		vim.fn.sign_define("DapStopped", { text = "▶", texthl = "DiagnosticInfo", linehl = "DiffAdd", numhl = "" })
-	end,
+  "mfussenegger/nvim-dap",
+  -- Pinned: later commits have a pkg.json that crashes lazy.nvim 11.17.5 at startup
+  dependencies = { { "igorlfs/nvim-dap-view", tag = "v1.4.0" } },
+  init = function()
+    require("core.build.breakpoints").setup()
+    for _, key in ipairs(BUILD_KEYS) do
+      vim.keymap.set(key[4] or "n", key[1], function()
+        require("core.build")[key[2]]()
+      end, { desc = key[3] })
+    end
+  end,
+  config = function()
+    require("core.build.debugger").setup()
+  end,
+  -- <leader>do stays the diagnostics toggle (core/keymaps.lua), so step-out is <leader>dO
+  keys = {
+    { "<F5>", debugger("start"), desc = "Debug: Build and start / Continue" },
+    { "<S-F5>", debugger("stop"), mode = { "n", "t" }, desc = "Debug: Stop (also a build or a Ctrl-F5 program)" },
+    { "<C-S-F5>", debugger("restart"), desc = "Debug: Rebuild and restart" },
+    { "<F6>", debugger("pause"), desc = "Debug: Pause the running program" },
+    { "<F9>", debugger("toggle_breakpoint"), desc = "Debug: Toggle breakpoint" },
+    { "<F10>", step("step_over"), desc = "Debug: Step Over" },
+    { "<F11>", step("step_into"), desc = "Debug: Step Into" },
+    { "<F12>", step("step_out"), desc = "Debug: Step Out" },
+    { "<S-F11>", step("step_out"), desc = "Debug: Step Out" },
+    { "<leader>db", debugger("toggle_breakpoint"), desc = "[D]ebug [B]reakpoint" },
+    { "<leader>dB", debugger("conditional_breakpoint"), desc = "[D]ebug conditional [B]reakpoint" },
+    { "<leader>dp", debugger("log_point"), desc = "[D]ebug [P]rint: log a message here without stopping" },
+    { "<leader>dx", debugger("clear_breakpoints"), desc = "[D]ebug: remove all breakpoints" },
+    { "<leader>dc", debugger("start"), desc = "[D]ebug [C]ontinue" },
+    { "<leader>dC", step("run_to_cursor"), desc = "[D]ebug: run to [C]ursor" },
+    { "<leader>dl", step("run_last"), desc = "[D]ebug run [L]ast" },
+    { "<leader>dn", step("step_over"), desc = "[D]ebug [N]ext (step over)" },
+    { "<leader>di", step("step_into"), desc = "[D]ebug Step [I]nto" },
+    { "<leader>dO", step("step_out"), desc = "[D]ebug Step [O]ut" },
+    { "<leader>dk", step("up"), desc = "[D]ebug: go to the caller (up the stack)" },
+    { "<leader>dj", step("down"), desc = "[D]ebug: go back down the stack" },
+    { "<leader>de", debugger("evaluate"), mode = { "n", "x" }, desc = "[D]ebug [E]valuate an expression" },
+    { "<leader>dw", debugger("watch"), mode = { "n", "x" }, desc = "[D]ebug [W]atch the variable under the cursor" },
+    {
+      "<leader>dr",
+      function()
+        dap().repl.open()
+      end,
+      desc = "[D]ebug [R]EPL",
+    },
+    {
+      "<leader>du",
+      function()
+        require("dap-view").toggle(true)
+      end,
+      desc = "[D]ebug [U]I",
+    },
+    { "<leader>da", debugger("attach"), desc = "[D]ebug: [A]ttach to a running program" },
+    { "<leader>dR", debugger("restart"), desc = "[D]ebug: rebuild and [R]estart" },
+    { "<leader>dq", debugger("stop"), desc = "[D]ebug [Q]uit" },
+  },
 }
