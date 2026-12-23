@@ -54,4 +54,5 @@ require("lazy").setup({
 	require("plugins.bufdelete"),
 	require("plugins.clangd-extensions"),
 	require("plugins.scopebar"),
+	require("plugins.todo-comments"),
 })

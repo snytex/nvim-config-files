@@ -41,7 +41,10 @@ return {
       sql = { "sql_formatter" },
       sh = { "shfmt" },
       c = { "clang-format" },
-      cpp = { "clang-format" },
+      cpp = { "clang-format", "align-ctor-init" },
+      -- clang-format has no GLSL mode, but its C++ parser handles shaders and
+      -- applies the same ~/.clang-format style.
+      glsl = { "clang-format", "glsl-block-instance" },
       java = { "google-java-format" },
       cs = { "csharpier" },
       -- Explicit, so loose .rs files format too instead of relying on the
@@ -73,6 +76,31 @@ return {
       },
       ["clang-format"] = {
         prepend_args = { "--style", "file" },
+      },
+      ["align-ctor-init"] = {
+        condition = function(_, ctx)
+          return require("core.align_ctor_init").uses_global_style(ctx.dirname)
+        end,
+        format = function(_, _, lines, callback)
+          callback(nil, require("core.align_ctor_init").align(lines))
+        end,
+      },
+      -- clang-format doesn't know GLSL interface blocks, so it pushes the
+      -- instance name of `uniform Push { ... } push;` onto its own line. Blocks
+      -- only exist at file scope, and there a bare `name;` can't be anything
+      -- else, so it goes back up next to the brace.
+      ["glsl-block-instance"] = {
+        format = function(_, _, lines, callback)
+          local out = {}
+          for _, line in ipairs(lines) do
+            if out[#out] == "}" and line:match("^%s*[%a_][%w_]*%s*[%[%]%w_%s]*;$") then
+              out[#out] = "} " .. vim.trim(line)
+            else
+              table.insert(out, line)
+            end
+          end
+          callback(nil, out)
+        end,
       },
     },
   },

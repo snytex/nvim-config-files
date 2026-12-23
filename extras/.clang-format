@@ -1,12 +1,13 @@
 BasedOnStyle: LLVM
 
-# C/C++ counterpart of ~/.config/rustfmt/rustfmt.toml (the Rust Style Guide)
+# C/C++ counterpart of ~/.config/rustfmt/rustfmt.toml (the Rust Style Guide),
+# except for the wider lines that the aligned columns below need
 
-# 4-space block indent, 100-column lines
+# 4-space block indent, 120-column lines
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never
-ColumnLimit: 100
+ColumnLimit: 120
 ContinuationIndentWidth: 4
 ConstructorInitializerIndentWidth: 4
 AccessModifierOffset: -4
@@ -38,15 +39,17 @@ PenaltyReturnTypeOnItsOwnLine: 1000
 # Wrapped expressions break before the operator
 BreakBeforeBinaryOperators: NonAssignment
 
-# Consecutive assignments line up on the `=`
+# Consecutive declarations line up in type / name / `=` columns
 AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveDeclarations: Consecutive
 
 # No column alignment of comments or escaped newlines
 AlignTrailingComments: false
 AlignEscapedNewlines: DontAlign
 
 # Bodies never share a line with their header, except empty ones like `fn f() {}`
-AllowShortFunctionsOnASingleLine: Empty
+# and functions defined inside a class, so accessors stay one aligned line each
+AllowShortFunctionsOnASingleLine: Inline
 AllowShortEnumsOnASingleLine: false
 
 # Bodies are indented wherever a block opens one

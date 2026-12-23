@@ -27,6 +27,8 @@ return { -- Autocompletion
 		local cmp = require("cmp")
 		local luasnip = require("luasnip")
 		luasnip.config.setup({})
+		-- Own snippets, one <filetype>.lua per language
+		require("luasnip.loaders.from_lua").lazy_load({ paths = { vim.fn.stdpath("config") .. "/snippets" } })
 
 		-- After a deletion, re-request completions from the LSP so the real
 		-- symbols come back instead of the stale fuzzy list cmp was filtering.

@@ -11,6 +11,7 @@ vim.o.updatetime = 250 -- Decrease update time
 vim.o.timeoutlen = 300 -- time to wait for a mapped sequence to complete (in milliseconds)
 vim.o.backup = false -- creates a backup file
 vim.o.writebackup = false -- if a file is being edited by another program (or was written to file while editing with another program), it is not allowed to be edited
+vim.o.fsync = false -- don't fsync on :w; on the DRAM-less SATA SSD it stalled saves 5-30s whenever something else was writing
 vim.o.completeopt = "menuone,noselect" -- Set completeopt to have a better completion experience
 vim.opt.termguicolors = true -- set termguicolors to enable highlight groups
 vim.o.whichwrap = "bs<>[]hl" -- which "horizontal" keys are allowed to travel to prev/next line
@@ -67,8 +68,9 @@ local hard_tab_filetypes = { go = true, gomod = true, gowork = true, make = true
 
 -- Filetypes whose official style guide fixes another width. Rust follows the
 -- Rust Style Guide, which requires 4 spaces (as does rustfmt.toml), and
--- ~/.clang-format applies the same style to C/C++.
-local indent_widths = { rust = 4, c = 4, cpp = 4 }
+-- ~/.clang-format applies the same style to C/C++. GLSL shaders sit next to
+-- that C++ (vkpad), so they match it.
+local indent_widths = { rust = 4, c = 4, cpp = 4, glsl = 4 }
 
 vim.api.nvim_create_autocmd("FileType", {
   group = indent_group,

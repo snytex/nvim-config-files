@@ -42,31 +42,9 @@ return {
         map("K", vim.lsp.buf.hover, "Hover Documentation")
         map("gD", vim.lsp.buf.declaration, "[G]oto [D]eclaration")
 
-        vim.keymap.set("i", "<C-k>", vim.lsp.buf.signature_help, {
-          buffer = event.buf,
-          desc = "LSP: Signature Help",
-        })
-
-        local sig_group = vim.api.nvim_create_augroup("lsp-signature-" .. event.buf, { clear = true })
-        vim.api.nvim_create_autocmd("TextChangedI", {
-          group = sig_group,
-          buffer = event.buf,
-          callback = function()
-            if #vim.lsp.get_clients({
-              bufnr = event.buf,
-              method = "textDocument/signatureHelp",
-            }) == 0 then
-              return
-            end
-
-            local col = vim.api.nvim_win_get_cursor(0)[2]
-            local char_before = vim.api.nvim_get_current_line():sub(col, col)
-
-            if char_before == "(" or char_before == "," then
-              vim.lsp.buf.signature_help()
-            end
-          end,
-        })
+        if client and client:supports_method("textDocument/signatureHelp") then
+          require("core.signature").attach(event.buf)
+        end
 
         -- Keep inlay hints disabled for OmniSharp: its InlayHintService
         -- was throwing ArgumentOutOfRangeException in this project.
@@ -159,6 +137,19 @@ return {
         },
       },
 
+      -- SchemaStore's catalog maps .github/workflows/*.yml to the GitHub
+      -- workflow schema (also actions, dependabot, compose, ...).
+      yamlls = {
+        settings = {
+          yaml = {
+            schemaStore = { enable = false, url = "" },
+            schemas = require("schemastore").yaml.schemas(),
+            validate = true,
+            keyOrdering = false,
+          },
+        },
+      },
+
       clangd = {
         cmd = {
           "clangd",
@@ -168,6 +159,8 @@ return {
           "--completion-style=detailed",
           "--function-arg-placeholders=0",
           "--fallback-style=llvm",
+          -- nvim logs all server stderr at ERROR; clangd's info chatter grew lsp.log to 420MB
+          "--log=error",
           "--query-driver=/usr/bin/*,/usr/local/bin/*,/nix/store/*/bin/*",
         },
         init_options = {
@@ -175,6 +168,16 @@ return {
           usePlaceholders = false,
           completeUnimported = true,
           clangdFileStatus = true,
+        },
+      },
+
+      neocmake = {
+        init_options = {
+          -- Off, or format-on-save's LSP fallback would rewrite every CMakeLists.txt
+          format = { enable = false },
+          lint = { enable = true },
+          -- Completes targets/components inside find_package()
+          scan_cmake_in_package = true,
         },
       },
 
