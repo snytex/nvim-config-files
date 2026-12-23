@@ -98,7 +98,10 @@ local function track(bufnr)
     group = group,
     buffer = bufnr,
     callback = function()
-      publish(bufnr)
+      -- Nothing from cargo to keep in place, the usual case while typing
+      if next(anchors[bufnr]) then
+        publish(bufnr)
+      end
     end,
   })
   vim.api.nvim_create_autocmd({ "BufUnload", "BufWipeout" }, {
