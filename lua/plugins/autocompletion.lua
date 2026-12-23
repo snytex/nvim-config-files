@@ -81,11 +81,6 @@ return {
         draw = {
           columns = { { "label" }, { "kind_icon" }, { "source_name" } },
           components = {
-            label = {
-              text = function(ctx)
-                return ctx.label
-              end,
-            },
             -- The colours nvim-cmp used: the theme's own for some kinds, `Special` for the rest
             kind_icon = {
               highlight = function(ctx)
