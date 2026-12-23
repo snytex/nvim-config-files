@@ -14,6 +14,7 @@ return {
       close_command = "Bdelete! %d",
       right_mouse_command = "Bdelete! %d",
       buffer_close_icon = "\u{f0156}",
+      hover = { enabled = true, reveal = { "close" } }, -- a close button on the current tab only
       diagnostics = "nvim_lsp",
       offsets = {
         {
@@ -52,9 +53,12 @@ return {
       end
       return line
     end
-    vim.api.nvim_create_autocmd("InsertLeave", {
+    vim.api.nvim_create_autocmd({ "InsertLeave", "BufAdd", "BufDelete" }, {
       group = vim.api.nvim_create_augroup("bufferline-typing", { clear = true }),
-      command = "redrawtabline",
+      callback = vim.schedule_wrap(function() -- BufDelete comes before the file is off the list
+        state = nil
+        vim.cmd.redrawtabline()
+      end),
     })
   end,
 }
